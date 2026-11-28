@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.61, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.62, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.61** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.62** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -124,6 +124,8 @@ in the last builds.
 - Full-screen apps: picked apps hide the status bar and use its space. *New*
 - Lock screen in landscape, laid out in the frame it turns in; Check orientation on wake and
   unlock. *New*
+- The fingerprint on the turned lock screen on MediaTek phones only; on Snapdragon phones
+  Nothing's own fingerprint layers are left as they are. *New*
 - HeliBoard across the whole width in landscape, beside the camera too (verified). *New*
 - Restart System UI from the module.
 
@@ -137,6 +139,7 @@ in the last builds.
 
 *Under the hood*
 - Both Xposed APIs in one module; LSPosed 2 and Vector keep the settings themselves. *New*
+- Each app's hooks installed once, also when Vector reports an app as ready more than once. *New*
 - The crash-loop guard counts only crashes, not System UI restarts by other modules or LSPosed.
 
 **Builds**, newest first, one row each (each build's full notes are under *Full notes of
@@ -144,6 +147,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.62 | Vector: each app's hooks installed once; the landscape fingerprint left out on Snapdragon | Not tested yet |
 | 0.70.61 | Two Nothing OS 5 names found; the rest mapped | Not tested yet |
 | 0.70.60 | The landscape widget picker on Nothing OS 4.0 | Not tested yet |
 | 0.70.59 | Diagnostics says what is collected (nothing) and how to report | Not tested yet |
@@ -260,6 +264,23 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
+- **Fix in 0.70.62, not yet confirmed: on a Phone (2) (Snapdragon) the fingerprint failed in
+  portrait too** while Lock screen rotation (test) was on (a tester's debug report, 0.70.61:
+  every touch "not recognised", only face unlocks succeeded). Cause read from that phone's
+  SurfaceFlinger: the module's rename of Nothing's dim layer took away the name Qualcomm's
+  composer is told the layer by. 0.70.62 leaves the landscape fingerprint out on phones that
+  are not MediaTek. Needs: the tester's portrait fingerprint with Lock screen rotation (test)
+  on (test F11). Whether Nothing's own layers let the fingerprint work turned on Snapdragon is
+  not known yet: the same test, turned, answers it.
+- **Fix in 0.70.62, not yet confirmed: on Vector, apps' hooks installed twice** (the same
+  report: Recents showed a second, squeezed memory text "RA M"; Hook health listed 8 System UI
+  features as not installed although they were in). Needs: a Vector user's Recents and Hook
+  health on 0.70.62 (tests H7, M4).
+- **Reported (0.70.61, Phone (2)): the debug report's logcat.txt and layer trace were empty.**
+  The trace: that phone's tracing service (traced) was stopped, so perfetto could not connect.
+  The empty logcat: cause not known (logd was running). Needs: the number that
+  `logcat -d | wc -l` prints in a root shell on that phone (a count only, no log lines), to see
+  whether the log can be read there at all.
 - **Reported (0.70.61): another folder showed a new folder's emoji.** After a new folder was
   created and given an emoji, the existing folder "Files" showed the same emoji until its own
   emoji was picked again. Not reproduced yet; the settings store each emoji under the
@@ -292,6 +313,40 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.62, Vector: each app's hooks installed once; the landscape fingerprint left out on
+  Snapdragon.** Both found in a tester's debug report from a Phone (2) (Snapdragon, Nothing OS
+  4.1, Vector v2.2, module 0.70.61).
+  - *Vector can report the same app as ready again later in the same process* (one report came
+    from a background thread). In the launcher a later report installed every hook a second
+    time: Recents showed a second, squeezed memory text ("RA M"). In System UI a later report
+    came with a class loader that has none of System UI's classes, so 8 features failed a
+    second time and Hook health listed System UI as "8 not installed · 1 left out", although
+    the first report had installed them. Now each app's hooks are installed from its first
+    report only (the app's own class loader); a later one is logged ("reported ready again in
+    this process, its hooks are already in") and changes nothing (xposed/HookLoader.kt).
+  - *On the Phone (2) every fingerprint touch failed, in portrait too.* For the turned lock
+    screen the module renames Nothing's fingerprint dim layer, which is right on MediaTek:
+    there the composer finds the layer by its buffer's name, and Nothing's SurfaceFlinger uses
+    the layer's name to leave it out of turned frames and out of colour transforms (the module
+    keeps the name while colour inversion is on). The Phone (2)'s own SurfaceFlinger
+    (copied into the report) works differently: the dim layer is a colour layer with no buffer,
+    and a layer whose name holds "NTFingerprintDimLayer" is handed to Qualcomm's composer with
+    the z-order 0x40000003 (the sensor overlay's SurfaceView with 0x40000004), which is how the
+    composer knows the fingerprint's layers; the name also turns the display's colour transform
+    off while the layer shows. Renamed, the layer lost that mark in every rotation. The
+    landscape fingerprint (the dim layer's name and placement) is now installed on MediaTek
+    phones only (Android's SoC manufacturer: "Mediatek" on the CMF Phone 1, "QTI" on the
+    Phone (2)); elsewhere Hook health lists it as left out, and Nothing's layers stay as they
+    are. The lock screen's own turning (the sensor overlay and its icon) is unchanged.
+  **Checked:** builds with the real Xposed API (assembleRelease, lint included); the new code
+  read back from the APK (dexdump); both SurfaceFlingers read (the CMF Phone 1's, from DebuG24,
+  only tags the layer by its name; the Phone (2)'s turns the name into the composer's z-order).
+  **Not checked:** on a phone. **To test:** on the Phone (2), with Lock screen rotation (test)
+  on and System UI restarted: the fingerprint in portrait (should unlock as without the
+  module), then turned (not known yet); on Vector, one memory text in Recents and no false
+  "not installed" in Hook health (tests F11, H7 and M4). On the CMF Phone 1: the turned
+  fingerprint as before (F8). **Way back:** the previous CI build, 0.70.61 (Backup → Export
+  first, then install it over this one).
 - **0.70.61, two Nothing OS 5 names found; the rest mapped.** Every name the module misses on
   Nothing OS 5.0 was matched by role in the 5.0 launcher and System UI (dexdump; the mapping
   is in docs/reverse-engineering/nos5_port.md). Fixed where the evidence leaves no doubt and the
@@ -2055,7 +2110,7 @@ working somewhere); the last update says which version it describes.
 <details open>
 <summary><b>Which phones and versions</b> · checked against every Nothing OS build, without a phone</summary>
 
-*As of 0.70.61.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
+*As of 0.70.62.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
 others, every build of every Nothing and CMF phone in
 [nothing_archive](https://github.com/spike0en/nothing_archive) (232 builds, 13 phones, Nothing OS
 1.5 to 5.0) was checked automatically: each build's Nothing Launcher, System UI, Settings and
@@ -2072,6 +2127,13 @@ names it.
 | **4.0** (Android 16) | the same phones before their 4.1 update | 0 since 0.70.60 | Every feature should install: the one missing hook (the landscape widget picker's profile class, renamed in 4.0's launcher) is found under its 4.0 name since 0.70.60, read from the CMF Phone 1's own 4.0 build. Not yet tried on a 4.0 phone. |
 | **5.0** (Android 16) | Phone (2a), (2a) Plus, (3), (3a), (3a) Pro, Frogger, FroggerPro | 41-42 | Many features left out: landscape home screen and widget picker, dot-matrix and live icons, the folder menu's extras, the drawer's live blur, green quick settings tiles, the tile editor fix. Nothing OS 5 frosts its own glass, so the module's glass stays off there. Since 0.70.61 the Dot matrix icon pack's entry and the long-press menu's width in landscape find their 5.0 names. **No active Nothing OS 5 tester** (the first one has moved to a custom ROM), so no Nothing OS 5 fix is confirmed on a phone. Try **Launcher only** mode and expect gaps; the rest is mapped (docs/reverse-engineering/nos5_port.md) and needs a rework: a Nothing OS 5 port is planned. |
 | **3.x and older** (Android 15 and earlier) | Phone (1) and the others before Nothing OS 4 | 38-150 | Not supported: the module is made for Nothing OS 4 (Android 16). |
+
+**Snapdragon phones and Vector (0.70.62, from a Phone (2) tester's report, not yet confirmed
+there):** the fingerprint on the turned lock screen is built for MediaTek phones (the CMF Phone
+1). On Snapdragon phones it is left out (Hook health lists it), because there Nothing's
+SurfaceFlinger tells Qualcomm's composer which layer is the fingerprint's by the layer's name,
+the name the module changed. On **Vector**, which can report an app as ready more than once,
+each app's hooks are installed once.
 
 What this check cannot see: hooks found by their shape rather than their name (searched on the
 phone itself), and behaviour that changed under the same names. That is what testers find.

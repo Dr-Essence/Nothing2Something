@@ -170,6 +170,7 @@ For now only C2, C3 and C8 (crashes and battery). The rest waits for the dot mat
 | F8 | Lock screen rotation (test), Always-on display rotation | RB | Lock screen and AOD turn; fingerprint and PIN still work |
 | F9 | Check orientation on wake and unlock | | The screen opens in the way the phone is held |
 | F10 | Living Worlds / Palette Cycle in landscape, each framing | | The chosen part of the scene shows; turning is smooth |
+| F11 | Lock screen rotation (test) on: unlock with the fingerprint in portrait, then with the phone turned | SUI, RB | Portrait unlocks as without the module, on every phone. Turned: unlocks on MediaTek phones (CMF Phone 1). On Snapdragon phones Hook health lists *landscape fingerprint* as left out; report the turned result either way (0.70.61: on a Phone (2) the fingerprint failed in portrait too; fix in 0.70.62, not yet confirmed) |
 
 ## G. Status bar and quick settings (System UI)
 
@@ -195,6 +196,7 @@ For now only C2, C3 and C8 (crashes and battery). The rest waits for the dot mat
 | H4 | Memory in recents | | Free/total memory beside Screenshot; tapping opens it |
 | H5 | Task manager in Running services | | CPU and temperatures show; nothing freezes |
 | H6 | Running services shortcut | | The icon opens Running services |
+| H7 | Open Recents (on LSPosed or Vector) | RB | Exactly one memory text beside Screenshot, never two (0.70.61 on Vector showed a second, squeezed one, "RA M"; fix in 0.70.62, not yet confirmed) |
 
 ## I. Sound
 
@@ -234,6 +236,7 @@ Lowest priority: its look will be replaced. Tested only for crashes and data saf
 
 | Id | Test | Expected |
 |---|---|---|
-| M1 | Capture debug report, then stop | A report file is saved |
+| M1 | Capture debug report, then stop | A report file is saved; inside it, logcat.txt is not empty (it was empty in a Phone (2) report on 0.70.61, cause not known yet) |
 | M2 | Post test notifications, then clear | Each kind shows; clearing removes them |
 | M3 | Diagnostic logging off | No more module lines in the log |
+| M4 | On Vector: reboot, then Diagnostics → Hook health | No feature listed as not installed that did install (0.70.61 listed 8 System UI features as not installed; fix in 0.70.62, not yet confirmed); the LSPosed log may show "reported ready again in this process" |

@@ -2,6 +2,7 @@ package com.dressence.nothinglauncherplus.systemui;
 
 import android.content.Context;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -36,6 +37,17 @@ import de.robv.android.xposed.XposedHelpers;
  * portrait coordinates in every rotation (AOSP's rotateBounds), so the dim covers the screen and
  * the dot lights the sensor. Portrait is unchanged (identity). With colour inversion on, the dim
  * keeps its name: SurfaceFlinger exempts the tagged layer from colour transforms.
+ *
+ * <p>MediaTek only (0.70.62: SystemUi installs it where {@link #builtForThisPhone} says so). On
+ * a Phone (2) (Snapdragon, Nothing OS 4.1; its surfaceflinger read from a tester's debug report)
+ * the dim layer is a colour layer with no buffer, and Nothing's SurfaceFlinger reads the layer's
+ * name for another job: a layer whose name holds "NTFingerprintDimLayer" is handed to
+ * Qualcomm's composer with the z-order 0x40000003 (its NtLayer: "create FingerPrintDimlayer"),
+ * and the sensor overlay's SurfaceView with 0x40000004 ("create FingerPressedLayer"); that is
+ * how the composer knows the fingerprint's layers. Renamed, the dim layer lost that mark in
+ * every rotation, and every fingerprint touch in the report failed, in portrait too. The name's
+ * one other use there turns the display's colour transform off while the layer shows; neither
+ * use depends on the rotation, so on that phone Nothing's layers are left as they are.
  */
 final class LandscapeFingerprint {
 
@@ -57,6 +69,16 @@ final class LandscapeFingerprint {
     private static volatile int lastRotation = -1;
 
     private LandscapeFingerprint() {
+    }
+
+    /**
+     * Whether this phone is one the feature is built for: a MediaTek phone, whose composer finds
+     * Nothing's dim layer by its buffer's name, so the layer's own name may change. Read from
+     * ro.soc.manufacturer, which Android gives as Build.SOC_MANUFACTURER: "Mediatek" on the CMF
+     * Phone 1 and "QTI" (Qualcomm) on the Phone (2), both seen in debug reports.
+     */
+    static boolean builtForThisPhone() {
+        return "Mediatek".equalsIgnoreCase(Build.SOC_MANUFACTURER);
     }
 
     static void install(ClassLoader cl, ConfigStore store) {

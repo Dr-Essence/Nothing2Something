@@ -1,5 +1,7 @@
 package com.dressence.nothinglauncherplus.systemui;
 
+import android.os.Build;
+
 import com.dressence.nothinglauncherplus.xposed.ConfigStore;
 import com.dressence.nothinglauncherplus.xposed.Hooks;
 
@@ -59,8 +61,16 @@ public final class SystemUi {
                 () -> QuickSettings.install(cl, store));
         installUnless(scene || newBouncer, "sceneContainer/composeBouncer",
                 "lock screen rotation", () -> LockScreenTurn.install(cl, store));
-        installUnless(scene, "sceneContainer", "landscape fingerprint",
-                () -> LandscapeFingerprint.install(cl, store));
+        // Landscape fingerprint renames Nothing's dim layer, which is right only where the
+        // composer finds that layer by its buffer's name (MediaTek). On Snapdragon the layer's
+        // name is what tells Qualcomm's composer which layer it is (0.70.62, LandscapeFingerprint).
+        if (LandscapeFingerprint.builtForThisPhone()) {
+            installUnless(scene, "sceneContainer", "landscape fingerprint",
+                    () -> LandscapeFingerprint.install(cl, store));
+        } else {
+            Hooks.skipped("landscape fingerprint", "built for MediaTek phones, this one's chip is "
+                    + Build.SOC_MANUFACTURER + ": Nothing's fingerprint layers left as they are");
+        }
         Hooks.install("always-on display", () -> AodLandscape.install(cl, store));
         installUnless(scene, "sceneContainer", "lock screen widgets fit",
                 () -> LockScreenFit.install(cl, store));

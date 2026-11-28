@@ -27,6 +27,7 @@ import com.dressence.nothinglauncherplus.wallpaper.LivingWorlds
 import com.dressence.nothinglauncherplus.wallpaper.PaletteCycle
 import com.dressence.nothinglauncherplus.widgets.CardOrientation
 import com.dressence.nothinglauncherplus.widgets.WidgetApps
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Which part of the module each process gets, the same whichever Xposed API loaded it
@@ -51,12 +52,37 @@ internal object HookLoader {
     )
 
     /**
+     * The packages whose hooks are already installed in this process (0.70.62).
+     *
+     * Vector (an LSPosed fork; v2.2 in a tester's report from a Phone (2), Nothing OS 4.1)
+     * can report the same app as ready more than once in one process. In the launcher a later
+     * report installed every hook a second time: Recents showed a second, squeezed memory
+     * text ("RA M"). In System UI a later report came with a class loader that has none of
+     * System UI's classes, so 8 features failed a second time and Hook health listed them as
+     * not installed, although the first report had installed them. The first report is the
+     * app's own (Android makes that class loader as the app starts), so the hooks are
+     * installed from it and the later reports are only logged.
+     *
+     * Why a ConcurrentHashMap's key set: Vector sent one of the reports from a background
+     * thread, so two can arrive at once. Its add() is atomic: of two calls with the same
+     * package, exactly one gets true.
+     */
+    private val installed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /**
      * Installs the hooks for [start]. [settings] gives this process's one settings store,
      * made on first use (a process whose package the module leaves alone never reads them).
      */
     fun load(start: Start, settings: () -> ConfigStore) {
         val pkg = start.pkg
         val cl = start.classLoader
+        // Only the reports that install hooks are counted: system_server ("android") and each
+        // process's own app (firstApp; the others return below without installing anything).
+        // add() returns false when pkg is already in the set: a report seen before.
+        if ((pkg == "android" || start.firstApp) && !installed.add(pkg)) {
+            Hooks.log("$pkg: reported ready again in this process, its hooks are already in")
+            return
+        }
         if (pkg != Config.MODULE_PKG && pkg != "android" && start.firstApp) {
             // Each hooked app reports which features installed (HookReport, Diagnostics).
             Hooks.install("hook report", HookReport::install)
