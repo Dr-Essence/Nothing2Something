@@ -265,6 +265,15 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
+- **Reported (2026-11-28, CMF Phone 1): the PIN screen sometimes ignores touches after the
+  power button wakes the phone.** The keys answer again once quick settings are pulled down
+  and a tile is long-pressed, which asks for the PIN again. Cause not known. In the module,
+  only Lock screen rotation (test) changes the PIN screen, the fingerprint overlay and its
+  touches; with it off, the module's lock screen hooks change nothing there (checked in the
+  code). Another LSPosed module on that phone also hooks the lock screen's power button
+  handling. Needs: whether Lock screen rotation (test) is on, and a debug report captured
+  while it happens (started before locking, the workaround left until the report is saved).
+  Test F12 in docs/TEST_PLAN.md checks it.
 - **Fix in 0.70.63, not yet confirmed: the OLED saver's hidden bar came back every 10 s**
   (the same Phone (2) report, the saver set to hide at once): a standby clock app's silent
   notification, updated every 10 s, showed the bar for 5 s each time (seen in the report's
