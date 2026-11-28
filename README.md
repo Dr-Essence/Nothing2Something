@@ -2042,7 +2042,6 @@ every build* below; *Verified* means checked on the phone).
 - 0.52.0: one focus ring in each item's own shape; widgets act on A (clock opens the clock app,
   L1/R1/X/Start drive the music widget).
 
-
 </details>
 
 </details>
@@ -3431,7 +3430,6 @@ Android's hidden APIs (`systemui_settings_dependencies.md`), each with how to fi
 if an update renames it, and the research for the Nothing Dot Matrix Display engine
 (`dot_matrix_engine.md`).
 
-
 The launcher is built on AOSP Launcher3 (`com.android.launcher3.*`, unobfuscated). Nothing's own
 code is in `com.nothing.launcher.*`, and R8 has obfuscated most of it.
 
@@ -3488,8 +3486,13 @@ share it, as long as you credit Dr.Essence, do not use it commercially
 under the same licence. Nothing's fonts and other Nothing assets are read from the
 phone at runtime and are not part of this work.
 
-
 ## Credits
+
+Android would not exist without the **[Linux kernel](https://kernel.org)**, created by Linus
+Torvalds and developed by thousands of contributors; this module, like Nothing OS itself,
+stands on it and on the **[Android Open Source Project](https://source.android.com)**. It is
+built with **[LSPosed](https://github.com/LSPosed/LSPosed)** (hooking framework) and
+**[Magisk](https://github.com/topjohnwu/Magisk)** (root).
 
 - **[Dr.Essence](https://github.com/Dr-Essence)**: author and maintainer. Ideas, design decisions, and every test on a real phone (logs, recordings, measurements) that the work here rests on.
 - Code written with [Claude Code](https://claude.com/claude-code).
@@ -3529,5 +3532,3 @@ not listed here yet is a bug in this README.
     Nothing OS 5 mapping possible, and showed the crash that 0.70.34 addresses (fix not
     confirmed on a phone).
 
-The tools this is built on: [LSPosed](https://github.com/LSPosed/LSPosed) (hooking framework)
-and [Magisk](https://github.com/topjohnwu/Magisk) (root).
