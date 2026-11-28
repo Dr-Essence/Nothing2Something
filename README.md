@@ -265,6 +265,14 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
+- **Reported (2026-11-28, CMF Phone 1): with Check orientation on wake and unlock on, almost
+  every unlock turns the screen to landscape and back to portrait, however the phone is
+  held.** Cause not known; the code allows two: the rotation kept from before the screen went
+  off (RotationSensor, with Home screen rotation or Lock screen rotation on) applied as the
+  lock screen goes, before the unlock check corrects it; or the unlock check averaging old
+  accelerometer samples (it does not look at their time). Needs: the LSPosed log with
+  Diagnostic logging on over a few unlocks that turn (its "wake orientation (unlock)" and
+  "rotation sensor: reports" lines tell the two apart). Test F13 in docs/TEST_PLAN.md checks it.
 - **Reported (2026-11-28, CMF Phone 1): the PIN screen sometimes ignores touches after the
   power button wakes the phone.** The keys answer again once quick settings are pulled down
   and a tile is long-pressed, which asks for the PIN again. Cause not known. In the module,

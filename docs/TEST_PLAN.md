@@ -172,6 +172,7 @@ For now only C2, C3 and C8 (crashes and battery). The rest waits for the dot mat
 | F10 | Living Worlds / Palette Cycle in landscape, each framing | | The chosen part of the scene shows; turning is smooth |
 | F11 | Lock screen rotation (test) on: unlock with the fingerprint in portrait, then with the phone turned | SUI, RB | Portrait unlocks as without the module, on every phone. Turned: unlocks on MediaTek phones (CMF Phone 1). On Snapdragon phones Hook health lists *landscape fingerprint* as left out; report the turned result either way (0.70.61: on a Phone (2) the fingerprint failed in portrait too; fix in 0.70.62, not yet confirmed) |
 | F12 | Wake the phone with the power button and enter the PIN, ten times: also after a double press of power, with the phone held turned, and from the always-on display; with Lock screen rotation (test) on, then off | RB | The PIN keys answer at once every time (reported 2026-11-28 on the CMF Phone 1: sometimes they ignored touches until quick settings were pulled down and a tile long-pressed; cause not known) |
+| F13 | Check orientation on wake and unlock on: lock, then unlock held upright, ten times (also after the phone lay sideways or in a pocket, and with Home screen rotation on) | RB | The screen stays portrait through the unlock; it never turns to landscape and back (reported 2026-11-28 on the CMF Phone 1: almost every unlock, however it was held; cause not known) |
 
 ## G. Status bar and quick settings (System UI)
 
