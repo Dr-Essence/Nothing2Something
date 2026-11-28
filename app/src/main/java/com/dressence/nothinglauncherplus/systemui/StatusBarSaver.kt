@@ -8,7 +8,9 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.app.Notification
+import android.app.NotificationManager
 import android.os.SystemClock
+import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.view.MotionEvent
 import android.view.View
@@ -53,8 +55,9 @@ import java.util.WeakHashMap
  * listener hears a download's progress as "posted" every second or two, so the bar came back
  * every 2 s on the home screen while a download ran (seen on the phone). Now only a
  * notification it has not seen, or an update that alerts again (a new message), wakes it;
- * updates that are ongoing or "alert only once" (progress, media) do not. The shade wakes it
- * when a pull starts, not on each frame of it.
+ * updates that are ongoing or "alert only once" (progress, media), or of a silent
+ * notification (0.70.63), do not. The shade wakes it when a pull starts, not on each frame
+ * of it.
  *
  * The settings are read once, when System UI starts (restart System UI after a change).
  */
@@ -138,12 +141,15 @@ internal object StatusBarSaver {
                 }
             })
             // New notifications arrive on System UI's listener thread: back to the main one.
+            // Whether one is silent is read here, from the ranking that comes with it
+            // (onNotificationPosted(sbn, rankingMap)).
             val posted = XposedBridge.hookAllMethods(XposedHelpers.findClass(CLS_LISTENER, cl),
                 "onNotificationPosted", object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val sbn = param.args.firstOrNull() as? StatusBarNotification
                             ?: return
-                        main.post { guarded { if (isNew(sbn)) wakeAll("notification") } }
+                        val silent = silent(sbn.key, param.args.getOrNull(1))
+                        main.post { guarded { if (isNew(sbn, silent)) wakeAll("notification") } }
                     }
                 })
             val pulled = XposedBridge.hookAllMethods(XposedHelpers.findClass(CLS_SHADE, cl),
@@ -251,13 +257,31 @@ internal object StatusBarSaver {
 
     /**
      * True for a notification worth showing the bar for: one not seen before, or an update
-     * that alerts again; not progress or media updates (ongoing, or "alert only once").
+     * that alerts again; not progress or media updates (ongoing, or "alert only once"), and
+     * not an update of a [silent] notification, which can never alert.
+     *
+     * Mistake recorded (0.70.63, from a Phone (2) tester's debug report): a standby clock app
+     * updated its silent notification every 10 s without either flag, so with "hide at once"
+     * the bar came back for 5 s every 10 s (the report's screen recording shows it).
      */
-    private fun isNew(sbn: StatusBarNotification): Boolean {
+    private fun isNew(sbn: StatusBarNotification, silent: Boolean): Boolean {
         val first = seen.put(sbn.key, true) == null
         if (first) return true
+        if (silent) return false
         val flags = sbn.notification.flags
         return flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_ONLY_ALERT_ONCE) == 0
+    }
+
+    /**
+     * Whether the notification [key] is silent: its importance is below the default, so it
+     * never makes a sound or pops up (System UI shows it under "Silent"). Read from the
+     * [rankingMap] that comes with it; false when there is none, as before 0.70.63.
+     */
+    private fun silent(key: String, rankingMap: Any?): Boolean {
+        val map = rankingMap as? NotificationListenerService.RankingMap ?: return false
+        val ranking = NotificationListenerService.Ranking()
+        return map.getRanking(key, ranking) &&
+            ranking.importance < NotificationManager.IMPORTANCE_DEFAULT
     }
 
     private fun wakeAll(reason: String) {

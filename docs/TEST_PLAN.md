@@ -185,6 +185,7 @@ For now only C2, C3 and C8 (crashes and battery). The rest waits for the dot mat
 | G7 | Green quick settings | SUI, OFF | Icons glow green; editing the tiles has no green blobs |
 | G8 | Amber dashboard tiles | OFF | Tiles turn amber |
 | G9 | Quick settings with Nothing Glass on, then off | SUI | The glass panel keeps working after a System UI restart |
+| G10 | OLED saver: hide the status bar, with an app whose silent notification updates by itself (a standby clock, a weather or step counter) | SUI | The bar stays hidden while that notification updates; a new message still shows it (0.70.62: a standby clock's silent notification, updated every 10 s, brought the bar back for 5 s every 10 s on a Phone (2); fix in 0.70.63, not yet confirmed) |
 
 ## H. System
 
@@ -238,5 +239,5 @@ Lowest priority: its look will be replaced. Tested only for crashes and data saf
 |---|---|---|
 | M1 | Capture debug report, then stop | A report file is saved; inside it, logcat.txt is not empty (it was empty in a Phone (2) report on 0.70.61, cause not known yet) |
 | M2 | Post test notifications, then clear | Each kind shows; clearing removes them |
-| M3 | Diagnostic logging off | No more module lines in the log |
+| M3 | Diagnostic logging off | The detailed lines stop (orientation changes, lock screen layouts, fingerprint touches, portrait-only screens); the module's short status lines stay (what installed, the status bar saver showing the bar) |
 | M4 | On Vector: reboot, then Diagnostics → Hook health | No feature listed as not installed that did install (0.70.61 listed 8 System UI features as not installed; fix in 0.70.62, not yet confirmed); the LSPosed log may show "reported ready again in this process" |

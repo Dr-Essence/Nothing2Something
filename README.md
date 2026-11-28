@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.62, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.63, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.62** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.63** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -147,6 +147,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.63 | The OLED saver's hidden bar no longer comes back for silent notification updates | Not tested yet |
 | 0.70.62 | Vector: each app's hooks installed once; the landscape fingerprint left out on Snapdragon | Not tested yet |
 | 0.70.61 | Two Nothing OS 5 names found; the rest mapped | Not tested yet |
 | 0.70.60 | The landscape widget picker on Nothing OS 4.0 | Not tested yet |
@@ -264,6 +265,10 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
+- **Fix in 0.70.63, not yet confirmed: the OLED saver's hidden bar came back every 10 s**
+  (the same Phone (2) report, the saver set to hide at once): a standby clock app's silent
+  notification, updated every 10 s, showed the bar for 5 s each time (seen in the report's
+  screen recording). Needs: test G10 on a phone with such a notification.
 - **Fix in 0.70.62, not yet confirmed: on a Phone (2) (Snapdragon) the fingerprint failed in
   portrait too** while Lock screen rotation (test) was on (a tester's debug report, 0.70.61:
   every touch "not recognised", only face unlocks succeeded). Cause read from that phone's
@@ -313,6 +318,23 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.63, the OLED saver's hidden bar no longer comes back for silent notification
+  updates.** Found in the same Phone (2) tester's debug report (0.70.61; the saver set to hide
+  the bar at once). A standby clock app updated its notification every 10 s; System UI
+  listed it under Silent, and the update carried neither the "ongoing" nor the "alert only
+  once" flag, so the saver took each update for one that alerts and showed the bar again: the
+  report's screen recording shows the bar back for 5 s every 10 s (0:00, 0:08.5, 0:18.5), and
+  the module log has "status bar saver: shown again (notification)" at most every 10 s, as it
+  is rate-limited, for hours. An update now wakes the bar only if its notification can alert
+  at all: its importance, read from the ranking System UI receives with it
+  (`onNotificationPosted(sbn, rankingMap)`), is at least the default. A notification posted
+  for the first time still shows the bar, silent or not (systemui/StatusBarSaver.kt).
+  TEST_PLAN: G10 added; M3 corrected (with Diagnostic logging off the detailed lines stop, the
+  module's short status lines stay). **Checked:** builds with the real Xposed API
+  (assembleRelease, lint included); the new check read back from the APK (dexdump); System UI's
+  `onNotificationPosted(SBN, RankingMap)` from the dependency map of Nothing's System UI.
+  **Not checked:** on a phone. **To test:** G10. **Way back:** the previous CI build, 0.70.62
+  (Backup → Export first, then install it over this one).
 - **0.70.62, Vector: each app's hooks installed once; the landscape fingerprint left out on
   Snapdragon.** Both found in a tester's debug report from a Phone (2) (Snapdragon, Nothing OS
   4.1, Vector v2.2, module 0.70.61).
