@@ -2437,7 +2437,7 @@ names it.
 | Nothing OS | Phones | Missing hooks | What to expect |
 |---|---|---|---|
 | **4.1** (Android 16) | Phone (2), (2a), (2a) Plus, (3), (3a), (3a) Pro, CMF Phone 1, CMF Phone 2 Pro, and the newer Galaxian, Frogger, FroggerPro and SuperContra | **0** | Every feature should install. What can still differ is how a screen looks or behaves on another screen size or model: that needs your report. Early 4.1 builds of Frogger, FroggerPro and SuperContra missed the same one as 4.0, found the same way since 0.70.60. |
-| **4.0** (Android 16) | the same phones before their 4.1 update | 0 on the builds from February 2026 on; 24-26 on the earlier ones | On the newest 4.0 builds every feature should install: the one missing hook (the landscape widget picker's profile class, renamed in 4.0's launcher) is found under its 4.0 name since 0.70.60, read from the CMF Phone 1's own 4.0 build. The 4.0 builds from September 2025 to January 2026 lack 24 to 26 hooks (which ones is in the run's report; not yet listed here): those features are left out there, so update to the newest 4.0 or to 4.1. Not yet tried on a 4.0 phone. |
+| **4.0** (Android 16) | the same phones before their 4.1 update | 0 on the builds from February 2026 on; 24-26 on the earlier ones | On the newest 4.0 builds every feature should install: the one missing hook (the landscape widget picker's profile class, renamed in 4.0's launcher) is found under its 4.0 name since 0.70.60, read from the CMF Phone 1's own 4.0 build. The 4.0 builds from September 2025 to January 2026 (Nothing Launcher 4.0.2 to 4.0.9) lack 24 to 26 hooks, all but one in the launcher: Nothing's widget card classes (widget glass, the focus ring, widgets in the landscape grid), the long-press menu's class (the menu in landscape, the game controller's menus), the drawer background's colour, and parts of the landscape home screen (its turn, the folder sheet, the widget picker's page dots); in System UI one lock screen flag class. Those features are left out there: update to the newest 4.0 or to 4.1. Not yet tried on a 4.0 phone. |
 | **5.0** (Android 16) | Phone (2a), (2a) Plus, (3), (3a), (3a) Pro, Frogger, FroggerPro | 39 | Many features left out: landscape home screen and widget picker, dot-matrix and live icons, the folder menu's extras, the drawer's live blur, green quick settings tiles, the tile editor fix. Nothing OS 5 frosts its own glass, so the module's glass stays off there. Since 0.70.61 the Dot matrix icon pack's entry and the long-press menu's width in landscape find their 5.0 names. **No active Nothing OS 5 tester** (the first one has moved to a custom ROM), so no Nothing OS 5 fix is confirmed on a phone. Try **Launcher only** mode and expect gaps; the rest is mapped (docs/reverse-engineering/nos5_port.md) and needs a rework: a Nothing OS 5 port is planned. |
 | **3.x and older** (Android 15 and earlier) | Phone (1) and the others before Nothing OS 4 | 38-148 | Not supported: the module is made for Nothing OS 4 (Android 16). |
 
@@ -2457,8 +2457,8 @@ the screen: it uses only Android's own window settings.
 
 **New hooks in 0.70.70:** System UI's `CommandQueue.onSystemBarAttributesChanged` (Full screen's
 Always) and the window manager's `OrientationSensorJudge.onSensorChanged` (Check orientation on
-wake and unlock), both Android's own; with them every 4.1 build still has 0 missing hooks (5.0: 39,
-3.x: 38 to 44; which hooks those are is in the run's report).
+wake and unlock), both Android's own: the check on every build finds both on every build, and
+every 4.1 build still has 0 missing hooks.
 Check orientation on wake and unlock works with a "device orientation" rotation sensor (type
 27): the CMF Phone 1 has one, and so does the Phone (2) (a tester's debug report); not yet tried
 on a Phone (2).
