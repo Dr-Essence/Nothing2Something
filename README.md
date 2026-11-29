@@ -148,9 +148,9 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
-| 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Not tested yet |
+| 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Fixed (landscape size and turns confirmed on the phone; LSPosed's request seen working in the log) |
 | 0.70.65 | A home screen turn no longer waits a second | Not tested yet |
-| 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Not tested yet |
+| 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Glass after a turn: fixed (confirmed on the phone); the unlock turn not yet confirmed |
 | 0.70.63 | The OLED saver's hidden bar no longer comes back for silent notification updates | Not tested yet |
 | 0.70.62 | Vector: each app's hooks installed once; the landscape fingerprint left out on Snapdragon | Not tested yet |
 | 0.70.61 | Two Nothing OS 5 names found; the rest mapped | Not tested yet |
@@ -274,31 +274,16 @@ every build* below; *Verified* means checked on the phone).
   Cause, from DebuG26: the unlock check took a phone held upright but leaning back 66° to 67°
   (as when looking down at it) for one lying flat, so the rotation kept from before the screen
   went off stayed until the sensor's next report. Needs: test F13.
-- **Fix in 0.70.64, not yet confirmed: right after a turn, glass showed another part of the
-  wallpaper** for 0.7 to 1.8 s (DebuG26: the picture made for the other way the screen was
-  turned). Needs: test E10.
-- **Fix in 0.70.66, not yet confirmed: landscape icons and widgets smaller than in portrait**
-  (reported with screenshots of 4 and 29 November, CMF Phone 1). Cause: a rule added on 29
-  October gave every page smaller cells (168 px instead of the portrait 203 px) and refitted
-  every icon at each turn whenever one page held more than a landscape page at portrait size,
-  as page 2 does since November. Removed: landscape is as before that rule (every report from
-  2 to 8 November shows 9 × 4 cells of 203 px). On a page holding more than fits, what has no
-  room is shown over another item at the first cell, as before the rule; nothing is deleted.
-  Needs: test F15.
 - **Reported (DebuG26 and 2026-11-29, CMF Phone 1): home screen pages out of view empty for
   a long time after a turn or a reboot.** Found: Nothing Launcher fills the pages out of view
   on its model thread after each bind, and a new bind cancels that work. On 29 November that
   thread reloaded every app's widget list every 5 s (19 times in two minutes), and the pages
-  were filled 6 times in four minutes against 47 cancels; pages 2 and 3 had no widgets from
-  10:40 to 10:42:31 (the recording shows page 2 empty at 0:06.6 to 0:08.4). On 8 November
-  (DebuG23) the reload ran twice in 26 minutes and the pages were filled 17 times. The module
-  never asks for that reload; what does is not in the log, so 0.70.66 logs it, with
-  Diagnostic logging on ("widget list reload … asked by …"). Needs: a debug report with
-  Diagnostic logging on, after a reboot, with a page seen empty (test F16).
-- **Taken back in 0.70.66: 0.70.65's earlier end of the turn hold.** It ended the hold once
-  the page in view was bound, on the idea that the hold stopped the launcher from filling the
-  other pages; DebuG24 (8 November, same Nothing OS build) shows the old hold ending with
-  every page filled after 511 to 824 ms. The hold is as in 0.70.64 again. Needs: test F14.
+  were filled 6 times in four minutes against 47 cancels (DebuG23, 8 November: 2 reloads in 26
+  minutes, 17 fills). 0.70.66's log names what asks for the reloads: right after a reboot, 32
+  of 34 came from Nothing's card host (com.nothing.cardhost → NTLauncher
+  .notifyWidgetProvidersChanged: "widget providers changed"), 30 of them within 5 s; the
+  module never asks for them. Next: what makes the card host send so many (read in Nothing's
+  code), then a fix. Test F16 checks it.
 - **Reported (2026-11-29, CMF Phone 1): with Glass settings screens on, the module's screens
   show their blur 1 to 2 s after they open; Recents is black at times.** Not in DebuG26
   (Recents was opened before its recording started). Needs: a screen recording of each; for
