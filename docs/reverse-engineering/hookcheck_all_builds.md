@@ -1,5 +1,17 @@
 # Hook check on every Nothing OS build (2026-11-14)
 
+**Run 2 (2026-11-29, 0.70.70, run 46290234723):** 236 builds, 1238 references each, 191
+distinct breaks in 31 files (the run's summary). From the check jobs' logs, per Nothing OS
+version: 4.1, 50 builds, 0 breaks; 5.0, 13 builds, 39; 4.0, 31 builds: 0 on the builds from
+February 2026 on, 24 to 26 on those from September 2025 to January 2026; 3.5, 38; 3.0 to 3.2,
+44; 2.5 and 2.6, 100 to 103; 2.0, 137; 1.5, 148. 0.70.70's new references (System UI's
+CommandQueue.onSystemBarAttributesChanged, the window manager's
+OrientationSensorJudge.onSensorChanged) are found on every 4.1 build (0 breaks). Which references
+break on the other versions, the early 4.0 builds among them, is in the run's report artifact,
+which could not be read from the development environment (its storage host is not reachable
+there); not yet listed. The tables
+below are run 1's.
+
 `.github/workflows/hookcheck-all.yml`, run 43595792525, module at commit 00452b0 (0.70.54's
 hooks). Every build in github.com/spike0en/nothing_archive (232 builds of 13 phones) was
 unpacked in GitHub Actions, the apps the module hooks and Android's framework indexed, and

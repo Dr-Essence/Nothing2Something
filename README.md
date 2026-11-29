@@ -153,7 +153,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
-| 0.70.70 | Always keeps apps left out of Camera area below the camera; no turn to an old rotation after unlocking; the OLED saver's settings apply at once | Not tested yet |
+| 0.70.70 | Always keeps apps left out of Camera area below the camera; no turn to an old rotation after unlocking; the OLED saver's settings apply at once | Log of 20:26: the bar's icons kept faded each time Helium came to the front (10 times); every unlock check logged, rotation 0 told; two screen-on checks found no readings (EnforceDoze, see Pending). The look and G20 not yet reported |
 | 0.70.69 | Apps left out of Camera area keep their place under the bar in portrait | Reported (log of 17:12): with Always, apps left out of Camera area still drew beside the camera; the unlock turn came back (a second cause, fix in 0.70.70) |
 | 0.70.68 | Full-screen apps no longer close; the saver's Never keeps their bar | Not tested yet |
 | 0.70.67 | Full screen gets its own page and a Camera area per app; apps join and leave the scope by themselves, without a force stop | **Known problem:** full-screen apps left out of Camera area close as they open (Helium, IronFox). Workaround: tick them in Camera area, or 0.70.66. An app added was restarted with the module (log) |
@@ -305,7 +305,15 @@ every build* below; *Verified* means checked on the phone).
   minutes before, which the module had kept and the unlock check had not replaced (it gave up
   without a line in the log). The check now reads on its own thread, judges stillness by
   Android's own limits, clears an old reading it cannot replace and logs every outcome. Which
-  app switches auto-rotate is not known yet. Needs: tests F13 and F17.
+  app switches auto-rotate is not known yet. Log of 20:26 on 0.70.70: four unlock checks, each
+  logged with the phone held still and rotation 0 told; no auto-rotate switch in that log.
+  Found there too: two screen-on checks got no readings at all within 1 s and cleared the old
+  reading instead. EnforceDoze, installed on that phone, turns the sensors off while it forces
+  Doze (its setting Disable motion sensors, on by default: `dumpsys sensorservice restrict`, read
+  in its source), and Android then refuses sensors to everything but one allowed app, the
+  system included, until EnforceDoze lifts it as it leaves Doze (in the log: the screen on at
+  20:16:42.5, Doze forced until 20:16:46.5, after the unlock). While it lasts, Android's own
+  rotation sensor is silent too. Needs: tests F13 and F17.
 - **New in 0.70.70, not yet tested on the phone: the OLED saver's settings apply at once**
   (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System UI is still
   needed. Needs: test G20.
@@ -2417,8 +2425,8 @@ working somewhere); the last update says which version it describes.
 
 *As of 0.70.70.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
 others, every build of every Nothing and CMF phone in
-[nothing_archive](https://github.com/spike0en/nothing_archive) (232 builds, 13 phones, Nothing OS
-1.5 to 5.0) was checked automatically: each build's Nothing Launcher, System UI, Settings and
+[nothing_archive](https://github.com/spike0en/nothing_archive) (236 builds, 13 phones, Nothing OS
+1.5 to 5.0; last run on 0.70.70, 29 November) was checked automatically: each build's Nothing Launcher, System UI, Settings and
 Android framework were unpacked, and every class, method, field and resource the module hooks by
 name was looked up in them (*Hook check on every Nothing OS build* in GitHub Actions; full report
 in [docs/reverse-engineering/hookcheck_all_builds.md](docs/reverse-engineering/hookcheck_all_builds.md)).
@@ -2429,9 +2437,9 @@ names it.
 | Nothing OS | Phones | Missing hooks | What to expect |
 |---|---|---|---|
 | **4.1** (Android 16) | Phone (2), (2a), (2a) Plus, (3), (3a), (3a) Pro, CMF Phone 1, CMF Phone 2 Pro, and the newer Galaxian, Frogger, FroggerPro and SuperContra | **0** | Every feature should install. What can still differ is how a screen looks or behaves on another screen size or model: that needs your report. Early 4.1 builds of Frogger, FroggerPro and SuperContra missed the same one as 4.0, found the same way since 0.70.60. |
-| **4.0** (Android 16) | the same phones before their 4.1 update | 0 since 0.70.60 | Every feature should install: the one missing hook (the landscape widget picker's profile class, renamed in 4.0's launcher) is found under its 4.0 name since 0.70.60, read from the CMF Phone 1's own 4.0 build. Not yet tried on a 4.0 phone. |
-| **5.0** (Android 16) | Phone (2a), (2a) Plus, (3), (3a), (3a) Pro, Frogger, FroggerPro | 41-42 | Many features left out: landscape home screen and widget picker, dot-matrix and live icons, the folder menu's extras, the drawer's live blur, green quick settings tiles, the tile editor fix. Nothing OS 5 frosts its own glass, so the module's glass stays off there. Since 0.70.61 the Dot matrix icon pack's entry and the long-press menu's width in landscape find their 5.0 names. **No active Nothing OS 5 tester** (the first one has moved to a custom ROM), so no Nothing OS 5 fix is confirmed on a phone. Try **Launcher only** mode and expect gaps; the rest is mapped (docs/reverse-engineering/nos5_port.md) and needs a rework: a Nothing OS 5 port is planned. |
-| **3.x and older** (Android 15 and earlier) | Phone (1) and the others before Nothing OS 4 | 38-150 | Not supported: the module is made for Nothing OS 4 (Android 16). |
+| **4.0** (Android 16) | the same phones before their 4.1 update | 0 on the builds from February 2026 on; 24-26 on the earlier ones | On the newest 4.0 builds every feature should install: the one missing hook (the landscape widget picker's profile class, renamed in 4.0's launcher) is found under its 4.0 name since 0.70.60, read from the CMF Phone 1's own 4.0 build. The 4.0 builds from September 2025 to January 2026 lack 24 to 26 hooks (which ones is in the run's report; not yet listed here): those features are left out there, so update to the newest 4.0 or to 4.1. Not yet tried on a 4.0 phone. |
+| **5.0** (Android 16) | Phone (2a), (2a) Plus, (3), (3a), (3a) Pro, Frogger, FroggerPro | 39 | Many features left out: landscape home screen and widget picker, dot-matrix and live icons, the folder menu's extras, the drawer's live blur, green quick settings tiles, the tile editor fix. Nothing OS 5 frosts its own glass, so the module's glass stays off there. Since 0.70.61 the Dot matrix icon pack's entry and the long-press menu's width in landscape find their 5.0 names. **No active Nothing OS 5 tester** (the first one has moved to a custom ROM), so no Nothing OS 5 fix is confirmed on a phone. Try **Launcher only** mode and expect gaps; the rest is mapped (docs/reverse-engineering/nos5_port.md) and needs a rework: a Nothing OS 5 port is planned. |
+| **3.x and older** (Android 15 and earlier) | Phone (1) and the others before Nothing OS 4 | 38-148 | Not supported: the module is made for Nothing OS 4 (Android 16). |
 
 **Snapdragon phones and Vector (0.70.62, from a Phone (2) tester's report, not yet confirmed
 there):** the fingerprint on the turned lock screen is built for MediaTek phones (the CMF Phone
@@ -2449,7 +2457,8 @@ the screen: it uses only Android's own window settings.
 
 **New hooks in 0.70.70:** System UI's `CommandQueue.onSystemBarAttributesChanged` (Full screen's
 Always) and the window manager's `OrientationSensorJudge.onSensorChanged` (Check orientation on
-wake and unlock), both Android's own; the check on every build has not been run with them yet.
+wake and unlock), both Android's own; with them every 4.1 build still has 0 missing hooks (5.0: 39,
+3.x: 38 to 44; which hooks those are is in the run's report).
 Check orientation on wake and unlock works with a "device orientation" rotation sensor (type
 27): the CMF Phone 1 has one, and so does the Phone (2) (a tester's debug report); not yet tried
 on a Phone (2).
