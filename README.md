@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.68, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.69, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.68** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.69** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -122,8 +122,9 @@ in the last builds.
 - Dual status bar with its options and tighter rows; its date hides with the clock.
 - OLED saver, also when a swipe brings the bar back over a full-screen app.
 - Full screen, its own page in Phone: picked apps hide the status bar; apps ticked in Camera
-  area draw beside the camera, the others stay below it (apps built for Android 15 or newer
-  not yet); on LSPosed 2 and Vector an app added joins the module's scope (LSPosed asks) and
+  area draw beside the camera, the others stay below it (with Always, apps built for Android
+  15 or newer not yet), and apps and games that choose the camera's strip themselves are left
+  as they are; on LSPosed 2 and Vector an app added joins the module's scope (LSPosed asks) and
   starts again in the background, an app taken off leaves it, and a change reaches an open
   app at once. *New*
 - Lock screen in landscape, laid out in the frame it turns in; Check orientation on wake and
@@ -151,6 +152,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.69 | Apps left out of Camera area keep their place under the bar in portrait | Not tested yet |
 | 0.70.68 | Full-screen apps no longer close; the saver's Never keeps their bar | Not tested yet |
 | 0.70.67 | Full screen gets its own page and a Camera area per app; apps join and leave the scope by themselves, without a force stop | **Known problem:** full-screen apps left out of Camera area close as they open (Helium, IronFox). Workaround: tick them in Camera area, or 0.70.66. An app added was restarted with the module (log) |
 | 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Landscape size: fixed (confirmed on the phone and in the log). Turns: fine from a minute after a reboot; the first three after it still waited 1 s (log of 13:35). Helium and IronFox in the module's scope, their full-screen part running (log) |
@@ -282,12 +284,14 @@ every build* below; *Verified* means checked on the phone).
 - **Fix in 0.70.68, not yet confirmed (reported 2026-11-29, CMF Phone 1): with Full screen set
   to While the OLED saver hides the bar and Hide the status bar set to Never, full-screen apps
   kept their status bar hidden** until they were closed (log of 14:57). Needs: test G16.
-- **Open (reported 2026-11-29): full-screen apps built for Android 15 or newer are drawn beside
-  the camera even when left out of Camera area.** Android makes their window cover the
-  camera's strip whatever the module asks (ViewRootImpl.adjustLayoutInDisplayCutoutMode), and
-  refuses a window that avoids it. Next: keeping their buttons below the camera through the
-  insets the app lays itself out with; shown as a mock-up first. Test G12 says which apps are
-  affected.
+- **Fix in 0.70.69 for the saver's mode, not yet confirmed (reported 2026-11-29, CMF Phone 1):
+  full-screen apps built for Android 15 or newer were drawn beside the camera even when left
+  out of Camera area** (Helium, log of 15:29). In portrait such an app now keeps its place
+  under the bar while the saver's fade hides the bar. Needs: tests G12, G17 and G18. **Still
+  open with Always:** there the bar is hidden by the app and Android draws the app beside the
+  camera. Telling the app the camera's strip is taken was checked and left out (it would
+  change the keyboard's room, see 0.70.69's notes). Next: System UI keeps the bar's icons faded
+  while such an app is open in portrait.
 - **Fix in 0.70.67, not yet confirmed (reported 2026-11-29, CMF Phone 1): an app taken off
   Full-screen apps had to be unticked in LSPosed by hand; an app added had to be force stopped
   before it went full screen.** Seen in the log of 14:52: an app added was started again with
@@ -380,6 +384,35 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.69, apps left out of Camera area keep their place under the bar in portrait.** From
+  Dr.Essence's log of 15:29 (29 November, CMF Phone 1: Helium, not in Camera area, drawn beside
+  the camera once its bar was hidden) and Dr.Essence's rules for Full screen: Always means the
+  bar hidden all the time, whatever the saver does; Camera area decides which apps may use the
+  camera's strip; apps and games that choose it themselves are never touched.
+  *What it does:* in the mode While the OLED saver hides the bar, an app left out of Camera area
+  that leaves the camera to Android no longer takes the bar's space while the camera is in the
+  bar's edge (portrait). The saver fades only the bar's icons (StatusBarSaver, the view
+  status_bar_contents) and Android tells the app nothing, so the app does not move and its own
+  colour shows around the camera (the look Dr.Essence saw with Helium when it was not in full
+  screen). In landscape it takes the space as before. A turn the app handles itself is checked
+  again (systemui/FullScreenApps.kt).
+  *Every case:*
+  | App | Camera area | Portrait | Landscape |
+  |---|---|---|---|
+  | Leaves the camera to Android | ticked | beside the camera | beside the camera |
+  | Leaves it to Android, saver's mode | not ticked | keeps its place, the saver fades the bar | takes the bar's space |
+  | Older app, Always | not ticked | below the camera, black strip (Android's own) | takes the bar's space |
+  | Built for Android 15+, Always | not ticked | still beside the camera (open) | takes the bar's space |
+  | Chooses the camera's strip itself (a game) | either | as it chose | as it chose |
+  *Checked and left out:* telling an app built for Android 15+ that the camera's strip is still
+  taken. Android's public copy of an app's insets (WindowInsets.Builder, phone's framework.jar)
+  drops the legacy "system window" types, the keyboard's room for apps that make room the old
+  way with them, and the exact copy needs a field Android blocks for apps (mTypeInsetsMap,
+  hiddenapi BLOCKED).
+  **Checked:** builds with the real Xposed API (assembleRelease, lint included); the new check
+  and the turn hook read back from the APK (dexdump); each row of the table traced through
+  FullScreenApps.apply. **Not checked:** on the phone. **To test:** G12, G17 and G18. **Way
+  back:** 0.70.68, CI run 494; Backup → Export first.
 - **0.70.68, full-screen apps no longer close; the saver's Never keeps their bar.** From
   Dr.Essence's LSPosed logs of 14:52 and 14:57 (29 November, CMF Phone 1).
   *No more closing (test G12):* 0.70.67 kept apps left out of Camera area below the camera by

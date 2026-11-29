@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -48,9 +49,13 @@ import java.util.WeakHashMap
  * - **Beside the camera** (the app is in Camera area): a window left at the default mode asks
  *   for SHORT_EDGES, Android's mode for drawing beside a camera on the short edges; an app
  *   that chose a mode itself, or an app built for Android 15+, already draws there.
- * - **Not in Camera area**: the window keeps its own mode. An app left at the default mode
- *   stays below the camera and the strip is black, as Android does it; an app built for
- *   Android 15+ is still drawn beside it by Android (a way for those apps is being designed).
+ * - **Not in Camera area**: the window keeps its own mode. In the saver's mode an app that
+ *   leaves the camera to Android does not take the bar's space while the camera is in the
+ *   bar's edge (portrait): the saver's fade hides the bar and the app keeps its place, its own
+ *   colour around the camera ([keepsPlace], 0.70.69). In landscape it takes the space (no camera
+ *   at the top). With Always, an app at the default mode stays below the camera and the strip is
+ *   black, as Android does it; an app built for Android 15+ is still drawn beside it there.
+ * - **An app's own choice** (SHORT_EDGES or ALWAYS, a game): never changed.
  * Both are put back as they were when the bar comes back.
  *
  * Mistakes recorded:
@@ -127,6 +132,17 @@ internal object FullScreenApps {
                 resumed.remove(param.thisObject)
             }
         })
+        // A turn the app handles itself (a browser is not recreated): portrait and landscape
+        // differ (keepsPlace), so it is checked again once the turned screen is laid out.
+        XposedHelpers.findAndHookMethod(Activity::class.java, "onConfigurationChanged",
+            Configuration::class.java, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) = guarded {
+                    val activity = param.thisObject as Activity
+                    if (resumed.containsKey(activity)) {
+                        activity.window?.decorView?.post { guarded { apply(activity) } }
+                    }
+                }
+            })
         // An app that shows its bar again by itself (on focus, after a dialog) is hidden again.
         XposedHelpers.findAndHookMethod(Activity::class.java, "onWindowFocusChanged",
             Boolean::class.javaPrimitiveType, object : XC_MethodHook() {
@@ -190,14 +206,18 @@ internal object FullScreenApps {
         val saved = hidden[window]
         if (!want && saved == null) return // not picked, or already as the app left it
         val controller = window.insetsController ?: return
-        if (want) {
-            val kept = saved ?: Saved(window.attributes.layoutInDisplayCutoutMode,
-                controller.systemBarsBehavior).also { hidden[window] = it }
+        // The cutout mode the app asked for itself: kept while its bar is hidden, read now
+        // otherwise. DEFAULT means it leaves the camera to Android; any other is its own choice
+        // (a game, a video player), which the module never changes.
+        val own = saved?.cutoutMode ?: window.attributes.layoutInDisplayCutoutMode
+        val leftAtDefault = own == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+        val camera = config.fullScreenCameraApps.contains(pkg)
+        val hide = want && !keepsPlace(activity, config, camera, leftAtDefault)
+        if (hide) {
+            val kept = saved ?: Saved(own, controller.systemBarsBehavior)
+                .also { hidden[window] = it }
             // In Camera area, a window left at the default mode draws beside the camera too;
             // any other window keeps its own mode (see the class comment).
-            val camera = config.fullScreenCameraApps.contains(pkg)
-            val leftAtDefault =
-                kept.cutoutMode == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
             setCutoutMode(window, if (camera && leftAtDefault) {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             } else kept.cutoutMode)
@@ -211,6 +231,25 @@ internal object FullScreenApps {
             controller.show(WindowInsets.Type.statusBars())
         }
     }
+
+    /**
+     * True when the app keeps its place under the status bar instead of taking the bar's space
+     * (0.70.69): in the saver's mode, for an app left out of Camera area that leaves the camera
+     * to Android, while the camera is in the status bar's edge (portrait). There the saver's own
+     * fade hides the bar (StatusBarSaver fades only the bar's icons, `status_bar_contents`, and
+     * Android never tells the app anything), so the app does not move and its own colour shows
+     * around the camera. Taking the bar's space there would bring its buttons next to the camera,
+     * and an app built for Android 15 or newer is drawn there by Android whatever the module
+     * asks (Dr.Essence: Helium, log of 15:29). Telling such an app the camera's strip is still
+     * taken was checked and left out: Android's public copy of an app's insets
+     * (WindowInsets.Builder.build, phone's framework.jar) drops the legacy "system window" types,
+     * the keyboard's room with them, and the exact copy needs a field Android blocks for apps
+     * (mTypeInsetsMap, hiddenapi BLOCKED).
+     */
+    private fun keepsPlace(activity: Activity, config: Config, camera: Boolean,
+                           leftAtDefault: Boolean): Boolean =
+        config.fullScreenMode == Config.FULL_SCREEN_SAVER && !camera && leftAtDefault &&
+            (activity.display?.cutout?.safeInsetTop ?: 0) > 0
 
     /** Sets the window's cutout mode, laying the window out again only if it changes. */
     private fun setCutoutMode(window: Window, mode: Int) {

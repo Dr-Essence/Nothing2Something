@@ -960,8 +960,9 @@ public class SettingsActivity extends Activity {
             }
         }
         ui.row("Camera area", "Apps that may draw beside the camera: " + appCount(camera)
-                        + " · the others stay below it, except apps built for Android 15 or"
-                        + " newer, which Android still draws beside it",
+                        + " · the others stay below it (with Always, apps built for Android 15"
+                        + " or newer not yet); apps and games that choose it themselves are left"
+                        + " as they are",
                 null, ui.chevron(), v -> AppPickerActivity.openCameraArea(this));
     }
 
