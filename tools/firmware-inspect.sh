@@ -1,11 +1,12 @@
 #!/bin/bash
 # Run by .github/workflows/firmware-inspect.yml: unpacks one build and prints what is asked of
 # it to the job's log (the development session cannot reach the artifact storage).
-# Now (0.70.64): the order the launcher binds its pages in after a turn, for the module's
-# rotation hold (LandscapeGrid.hookRebindHold), which waits for finishBindingItems while it
-# stops the launcher from drawing: Launcher.onInitialBindComplete, the class that runs the
-# pending binds once the workspace has drawn (Launcher3's ViewOnDrawExecutor), and every
-# method that queues or calls finishBindingItems.
+# Now (0.70.66): how the launcher fills the pages out of view after a bind, and what throws
+# that work away. DebuG26: after every turn only the page in view was filled; the log shows
+# "LauncherBinder: Starting async inflation", "ViewOnDrawExecutor: Cancelling tasks" and "Too
+# many consecutive reloads, skipping obsolete view inflation", and pages 2 and 3 got their
+# widgets only minutes later. Prints every method that logs or calls those, the binder's
+# workspace methods, ModelCallbacks' bind methods and the small runnables they hand around.
 set -e
 T=$1
 bash tools/firmware-collect.sh "$T" fw
@@ -31,33 +32,51 @@ for line in text.split("\n"):
     elif current is not None and line.strip() == "":
         current = None
 
-def show(m, limit=160):
+shown = set()
+def show(m, limit=200):
+    key = (m[0], m[1], m[2])
+    if key in shown:
+        return
+    shown.add(key)
     print("=" * 20, m[0] + "." + m[1] + ":" + m[2])
     for l in m[3][:limit]:
-        print("   ", l[:200])
+        print("   ", l[:190])
     if len(m[3]) > limit:
         print("    ...", len(m[3]) - limit, "more lines")
 
+def names(m, *words):
+    return any(any(w in l for w in words) for l in m[3])
+
 print("== methods:", len(methods))
-print("== Launcher.onInitialBindComplete")
+print("== methods logging the inflation, the reload skip or the cancel")
 for m in methods:
-    if m[1] == "onInitialBindComplete":
-        show(m)
-print("== the pending-bind executor (a class with onDraw and onLoadAnimationCompleted)")
-classes = {}
+    if names(m, '"Starting async inflation"', '"Starting sync inflation"',
+             'Too many consecutive reloads', '"Cancelling tasks"', '"Calling onCompleteSignal"'):
+        show(m, 260)
+print("== the binder (BaseLauncherBinder and its inner classes)")
 for m in methods:
-    classes.setdefault(m[0], set()).add(m[1])
-for cls, names in sorted(classes.items()):
-    if "onDraw" in names and ("onLoadAnimationCompleted" in names or "ViewOnDrawExecutor" in cls):
-        for m in methods:
-            if m[0] == cls:
-                show(m, 60)
-print("== every method that names finishBindingItems")
+    if "model.BaseLauncherBinder" in m[0]:
+        show(m, 160)
+print("== ModelCallbacks: binding, pending binds, finishing")
 for m in methods:
-    if m[1] != "finishBindingItems" and any("finishBindingItems" in l for l in m[3]):
-        show(m, 220)
-print("== Launcher.rebindCallbacks and the model's rebind")
+    if m[0] == "com.android.launcher3.ModelCallbacks" and m[1] in (
+            "startBinding", "clearPendingBinds", "finishBindingItems", "bindInflatedItems",
+            "onInitialBindComplete", "bindItems", "bindScreens", "getPagesToBindSynchronously"):
+        show(m, 120)
+print("== the runnables onInitialBindComplete hands around (r3, s3, t3) and NTLauncher's e0")
 for m in methods:
-    if m[1] in ("rebindCallbacks", "rebindModel") and "launcher3" in m[0]:
-        show(m, 60)
+    if m[0] in ("com.android.launcher3.r3", "com.android.launcher3.s3", "com.android.launcher3.t3",
+                "com.nothing.launcher.e0"):
+        show(m, 40)
+print("== LauncherModel: startLoader, addCallbacksAndLoad, rebindCallbacks, forceReload")
+for m in methods:
+    if m[0] == "com.android.launcher3.LauncherModel" and m[1] in (
+            "startLoader", "addCallbacksAndLoad", "rebindCallbacks", "forceReload",
+            "stopLoader"):
+        show(m, 140)
+print("== who calls rebindCallbacks or forceReload in the launcher")
+for m in methods:
+    if names(m, "LauncherModel;.rebindCallbacks", "Launcher;.rebindCallbacks",
+             "LauncherModel;.forceReload"):
+        print("call:", m[0] + "." + m[1])
 PY
