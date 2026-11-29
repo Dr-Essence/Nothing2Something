@@ -1,5 +1,17 @@
 # Hook check on every Nothing OS build (2026-11-14)
 
+**Run 3 (2026-11-29, 0.70.71, run 46302600318):** 237 builds (all could be downloaded), 1252
+references each. Per Nothing OS version: 4.1, 50 builds, 0 breaks; 5.0, 13 builds, 48; 4.0, 31
+builds: 0 from February 2026 on, 24 to 26 before (unchanged); 3.5, 40; 3.0 to 3.2, 46; 2.5 and
+2.6, 104 to 107; 2.0, 142; 1.5, 153. 0.70.71's new references are the tile colours applied at once
+(systemui/QuickSettings.java): `QSTileViewImpl` itself, `setAllColors` and
+`getChevronColorForState` are missing on 5.0 only (13 builds), where quick settings is left out
+by design; `lastDisabledByPolicy` also on 1.5 and 2.0 (31 builds); `getOverlayColorForState` and
+`isNTStyle` on 5.0 and 1.5 to 2.6 (81 builds); `setIconContainerColor` and
+`getIconContainerBackgroundColorFromState` on every build but 4.0 and 4.1 (156). Each tile's
+refresh is guarded: where a name is missing that tile keeps its colours until its state changes,
+as before 0.70.71.
+
 **Run 2 (2026-11-29, 0.70.70, run 46290234723):** 236 builds (one, Metroid_V3.5-250923-1421,
 could not be downloaded), 1238 references each, 191 distinct breaks in 31 files. Per Nothing OS
 version: 4.1, 50 builds, 0 breaks; 5.0, 13 builds, 39 (run 1: 41-42; the dot icon pack's class
