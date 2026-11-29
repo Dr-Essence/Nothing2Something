@@ -1051,14 +1051,15 @@ public class SettingsActivity extends Activity {
                 config.statusBarHideMinutes, value -> config.statusBarHideMinutes = value);
 
         ui.section("Quick settings");
-        ui.switchRow("Green quick settings", "Quick settings icons in glowing green · turned"
-                + " off, the tile names stay green until System UI restarts",
+        ui.switchRow("Green quick settings", "Quick settings icons in glowing green"
+                + " · applies at once",
                 config.ndotQuickSettings, checked -> {
                     config.ndotQuickSettings = checked;
                     store.save(this);
                 });
         ui.switchRow("Amber dashboard tiles",
-                "Tiles that are on glow amber like a retro car dashboard, not green",
+                "Tiles that are on glow amber like a retro car dashboard, not green"
+                        + " · applies at once",
                 config.qsAmber, checked -> {
                     config.qsAmber = checked;
                     store.save(this);

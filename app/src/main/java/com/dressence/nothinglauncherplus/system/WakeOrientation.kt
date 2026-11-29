@@ -23,12 +23,14 @@ import kotlin.math.sqrt
  * "Turn with the phone as the screen comes on": the screen starts in the orientation the phone
  * is held in, without waiting for it to be moved.
  *
- * How it was found: the window manager's rotation sensor here is MediaTek's device orientation
- * sensor (`dev_orient`, type 27), an "on-change" sensor. Android's sensor rules say such a
- * sensor reports its current value as soon as it is switched on; this one reports only
- * changes. The window manager switches it on as the screen comes on
+ * How it was found: the window manager's rotation sensor on the CMF Phone 1 is MediaTek's
+ * device orientation sensor (`dev_orient`, type 27), an "on-change" sensor. Android's sensor
+ * rules say such a sensor reports its current value as soon as it is switched on; this one
+ * reports only changes. The window manager switches it on as the screen comes on
  * (WindowOrientationListener.enable), and then learns nothing until the phone moves. DebuG23:
  * woken at 55.97 s, the screen stayed in landscape until the sensor's first report at 57.27 s.
+ * The check runs for any rotation sensor of type 27, not only MediaTek's: the Phone (2) has one
+ * too ("Device Orientation Non-wakeup", a tester's debug report, 2026-11-28).
  *
  * What it does: right after that switch-on, it watches the accelerometer for a moment and, if
  * the phone is held still and clearly upright or on its side (not lying flat, not at an angle
@@ -43,11 +45,11 @@ import kotlin.math.sqrt
  * unlock in KeyguardController.setKeyguardShown (the lock screen no longer showing on the
  * phone's own display, as the log line wm_set_keyguard_shown [0,0,…] shows).
  *
- * When it cannot tell (moving, lying flat, between two sides, no readings in time), it clears
- * the sensor's earlier reading, as Android does each time it switches the sensor on
- * (`resetLocked(true)`, read in the phone's services.jar): Android then keeps the screen as it
- * is until the sensor reports, the way a phone without the module behaves. Every outcome is
- * logged.
+ * When it cannot tell (moving, lying flat, between two sides, no readings in time, the
+ * accelerometer refused), it clears the sensor's earlier reading, as Android does each time it
+ * switches the sensor on (`resetLocked(true)`, read in the phone's services.jar): Android then
+ * keeps the screen as it is until the sensor reports, the way a phone without the module
+ * behaves. Every outcome is logged.
  *
  * Mistakes recorded (0.70.70, Dr.Essence's log of 17:12 on 29 November):
  * - The check gave up without a word: on the unlocks at 17:05:27 and 17:07:17 nothing was
@@ -91,9 +93,9 @@ internal object WakeOrientation {
      * count, in degrees, for rotation 0, 1, 2 and 3: the limits of Android's own accelerometer
      * judge (WindowOrientationListener.AccelSensorJudge.mTiltToleranceConfig, read in the CMF
      * Phone 1's services.jar from DebuG26): 70° upright, 65° on either side, 60° upside down.
-     * That judge is not the one in use when this check runs (it runs only with MediaTek's
-     * dev_orient sensor), so the phone's own setting for it is not read; its defaults are the
-     * measure of "clearly held this way".
+     * That judge is not the one in use when this check runs (it runs only with a device
+     * orientation sensor, type 27), so the phone's own setting for it is not read; its
+     * defaults are the measure of "clearly held this way".
      *
      * Mistake recorded (0.70.64, DebuG26): one limit of 60° for every side. Both unlocks in
      * the log were held upright (angle 350° and 11°) leaning back 66° and 67°, the usual way
@@ -226,8 +228,23 @@ internal object WakeOrientation {
         // Started from the check's own thread, so the readings arrive there too.
         reader.post {
             guarded {
-                manager.registerListener(watcher, accel, SensorManager.SENSOR_DELAY_GAME, reader)
-                reader.postDelayed(timeout, TIMEOUT_MS)
+                if (manager.registerListener(watcher, accel, SensorManager.SENSOR_DELAY_GAME,
+                        reader)) {
+                    reader.postDelayed(timeout, TIMEOUT_MS)
+                } else {
+                    // Refused: no reading will come, so it is said at once rather than after
+                    // the timeout. While an app has restricted the sensors (`dumpsys
+                    // sensorservice restrict <its package>`, as EnforceDoze's "Disable motion
+                    // sensors" does while it forces Doze), SensorService::enable refuses every
+                    // other app, the system included (INVALID_OPERATION, read in AOSP's
+                    // SensorService.cpp), and registerListener returns false. Mistake recorded
+                    // (0.70.70, log of 20:26): the check waited the full second and logged
+                    // "0 readings", which did not say why.
+                    done = true
+                    finish(listener, judge, sensor, null, reportsAtStart, store, why,
+                        "Android refused the accelerometer (another app has turned the " +
+                            "sensors off)")
+                }
             }
         }
     }

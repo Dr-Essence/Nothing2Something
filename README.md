@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.70, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.71, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.70** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.71** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -122,6 +122,8 @@ in the last builds.
 - Dual status bar with its options and tighter rows; its date hides with the clock.
 - OLED saver, also when a swipe brings the bar back over a full-screen app; its settings apply
   at once, without a restart of System UI (LSPosed 2 and Vector). *New*
+- Green quick settings and Amber dashboard tiles apply at once (LSPosed 2 and Vector); the tile
+  editor's list stays under its label with them on. *New*
 - Full screen, its own page in Phone: picked apps hide the status bar; apps ticked in Camera
   area draw beside the camera, the others stay below it in portrait with the bar's icons faded
   around the camera, and apps and games that choose the camera's strip themselves are left as
@@ -153,6 +155,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.71 | The tile editor's list stays under its label; Green quick settings and Amber dashboard tiles apply at once | Not tested yet |
 | 0.70.70 | Always keeps apps left out of Camera area below the camera; no turn to an old rotation after unlocking; the OLED saver's settings apply at once | Log of 20:26: the bar's icons kept faded each time Helium came to the front (10 times); every unlock check logged, rotation 0 told; two screen-on checks found no readings (EnforceDoze, see Pending). The look and G20 not yet reported |
 | 0.70.69 | Apps left out of Camera area keep their place under the bar in portrait | Reported (log of 17:12): with Always, apps left out of Camera area still drew beside the camera; the unlock turn came back (a second cause, fix in 0.70.70) |
 | 0.70.68 | Full-screen apps no longer close; the saver's Never keeps their bar | Not tested yet |
@@ -278,6 +281,25 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
+- **Fix in 0.70.71, not yet confirmed (reported 2026-11-29, CMF Phone 1): with Green quick
+  settings or Amber dashboard tiles on, the tile editor's list scrolled over its label** (screen
+  recording of 20:57). The module's glow had opened the clipping of the container that keeps
+  the list inside its bounds. Needs: test G21.
+- **New in 0.70.71, not yet tested on the phone: Green quick settings and Amber dashboard tiles
+  apply at once** (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System
+  UI is still needed. Needs: test G22.
+- **Reported (2026-11-29, CMF Phone 1): with Dual status bar on, the pill of a timer, a
+  recording or a call is too tall and pushes the second row down** (the same recording: the
+  pill from y 30 to 86, the date 7 px lower than without it, the clock gone while it shows).
+  Cause, read in the phone's System UI: Nothing's pill (ongoing_activity_chip) is as tall as the
+  side of the bar it sits in, and with the dual status bar that side holds both rows. Two ways
+  are shown as a mock-up: beside the clock, a little smaller, the rows as tight as now; or
+  beside the clock at Nothing's full size, the second row 7 px lower at all times. Waiting on
+  Dr.Essence's choice; then a fix and its test.
+- **Asked (2026-11-29): quick settings editable in landscape.** Nothing hides the edit button
+  outside portrait (QSFooterViewController.shouldHideEditButton, read in the phone's System
+  UI), so this is a new feature; it waits on Dr.Essence's decision whether it breaks the
+  feature freeze or goes to the Roadmap.
 - **Fix in 0.70.68, not yet confirmed (reported 2026-11-29, CMF Phone 1): in 0.70.67 every
   full-screen app left out of Camera area closed as it opened** (Helium three times, IronFox
   once, log of 14:52): Android's window manager refuses the window setting 0.70.67 used
@@ -313,7 +335,8 @@ every build* below; *Verified* means checked on the phone).
   in its source), and Android then refuses sensors to everything but one allowed app, the
   system included, until EnforceDoze lifts it as it leaves Doze (in the log: the screen on at
   20:16:42.5, Doze forced until 20:16:46.5, after the unlock). While it lasts, Android's own
-  rotation sensor is silent too. Needs: tests F13 and F17.
+  rotation sensor is silent too. Since 0.70.71 the check logs such a refusal at once (test F9).
+  Needs: tests F13 and F17.
 - **New in 0.70.70, not yet tested on the phone: the OLED saver's settings apply at once**
   (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System UI is still
   needed. Needs: test G20.
@@ -400,6 +423,47 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.71, the tile editor's list stays under its label; Green quick settings and Amber
+  dashboard tiles apply at once.** From Dr.Essence's screen recording of 20:57 and LSPosed log
+  of 20:58 (29 November, CMF Phone 1) and requests.
+  *The tile editor (test G21):* with Green quick settings or Amber dashboard tiles on, the list
+  of tiles to add in the quick settings editor was drawn over its label "Tap or hold and drag
+  to add, rearrange tiles" as it scrolled (the recording, frame by frame). Cause, read in the
+  phone's System UI (tools/firmware-inspect.sh, runs 14 and 15): in Nothing's editor
+  (QSTilesBottomSheet) the label and the list share one parent, `v_normal`, which holds
+  `tv_label`, the line under it and the RecyclerView `qs_tiles_content`; Nothing sets the list
+  not to clip to its padding, so only that parent keeps the list's rows inside the list. The
+  module lit the label and, so its glow is not cut off, let the parent draw its children past
+  their edges (setClipChildren(false)); the rows then drew past the list's top too. Now a
+  container that is a list or holds one keeps its clipping, and the label's glow ends at its
+  own edges there (systemui/Glow.kt, used by systemui/Led.java and systemui/GreenIcons.java).
+  Mistake recorded (since Green quick settings came in): lighting a text opened its parent's
+  clipping without looking at what else the parent holds.
+  *The tile colours at once (test G22):* Green quick settings and Amber dashboard tiles apply
+  without a restart of System UI on LSPosed 2 and Vector. Each save reaches System UI (the
+  framework's push, as for the OLED saver since 0.70.70), and every tile redoes its colours as
+  Nothing's own state change does (QSTileViewImpl.handleStateChanged, read in the phone's
+  System UI: the colours for its last state from getBackgroundColorForState and the label
+  getters, set with setAllColors, and for Nothing's own tiles the icon's circle with
+  setIconContainerColor). Before, a tile changed colour only at its next state change, and the
+  names stayed green until System UI restarted. Turned off, the lit names and the editor's
+  texts get back their own colours and glow first (systemui/QuickSettings.java,
+  systemui/Led.java). The old Xposed API sends nothing, so there a restart is still needed. The
+  rows say "applies at once" (ui/SettingsActivity.java).
+  *Check orientation on wake (test F9):* when Android refuses the accelerometer (while another
+  app has restricted the sensors, as EnforceDoze's Disable motion sensors does while it forces
+  Doze: `dumpsys sensorservice restrict`; SensorService then refuses every other app, the system
+  included, read in AOSP's SensorService.cpp), the check says so at once and clears the old
+  reading, instead of waiting a second and logging "0 readings". Its notes no longer call it
+  MediaTek-only: it runs for any rotation sensor of type 27, which the Phone (2) has too
+  (system/WakeOrientation.kt).
+  **Checked:** builds with the real Xposed API (assembleRelease, lint included); the new calls
+  read back from the APK (dexdump); the phone's own code for each step: the editor's layouts and
+  QSTilesBottomSheet, handleStateChanged, setAllColors and setColor (System UI,
+  tools/firmware-inspect.sh runs 14 and 15). **Not checked:** on the phone; the status bar's
+  pill (a mock-up of two ways is with Dr.Essence) and editing quick settings in landscape (a new
+  feature: Nothing hides the edit button outside portrait) are not in this build. **To test:**
+  G21, G22 and F9. **Way back:** 0.70.70, CI run 498; Backup → Export first.
 - **0.70.70, Always keeps apps left out of Camera area below the camera; no turn to an old
   rotation after unlocking; the OLED saver's settings apply at once.** From Dr.Essence's LSPosed
   log of 17:12 (29 November, CMF Phone 1) and requests.
@@ -3310,7 +3374,8 @@ on the lock screen, SystemUI's own everywhere else.
   and turns all green again when saver goes off.
 - **Green quick settings** (option): the tiles' icons and labels glow green, and a tile that
   is on lights deep retro-display green where it was white, or, with **Amber dashboard
-  tiles**, the warm amber of a retro car dashboard. The icons' own animations still play.
+  tiles**, the warm amber of a retro car dashboard. The icons' own animations still play. Both
+  apply at once, without a restart of System UI (LSPosed 2 and Vector).
 
 - **Status bar.** The clock pressed against the screen's edge, investigated in 0.29.8–0.30.0,
   came from another LSPosed module (OLED burn-in protection shifting the status bar), not from

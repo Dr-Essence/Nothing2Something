@@ -121,14 +121,14 @@ final class GreenIcons {
         return true;
     }
 
-    /** The glow reaches a little past the icon: let it show rather than be cut off. */
+    /**
+     * The glow reaches a little past the icon: let it show rather than be cut off (never by
+     * opening a container that holds a list, Glow).
+     */
     private static void letGlowShow(ImageView view) {
         ViewParent p = view.getParent();
         for (int i = 0; i < 2 && p instanceof ViewGroup; i++, p = p.getParent()) {
-            ViewGroup g = (ViewGroup) p;
-            if (g.getClipChildren()) {
-                g.setClipChildren(false);
-            }
+            Glow.letChildrenOverflow((ViewGroup) p);
         }
     }
 }
