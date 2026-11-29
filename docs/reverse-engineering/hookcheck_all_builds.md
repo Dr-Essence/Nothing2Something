@@ -1,16 +1,26 @@
 # Hook check on every Nothing OS build (2026-11-14)
 
-**Run 2 (2026-11-29, 0.70.70, run 46290234723):** 236 builds, 1238 references each, 191
-distinct breaks in 31 files (the run's summary). From the check jobs' logs, per Nothing OS
-version: 4.1, 50 builds, 0 breaks; 5.0, 13 builds, 39; 4.0, 31 builds: 0 on the builds from
-February 2026 on, 24 to 26 on those from September 2025 to January 2026; 3.5, 38; 3.0 to 3.2,
-44; 2.5 and 2.6, 100 to 103; 2.0, 137; 1.5, 148. 0.70.70's new references (System UI's
+**Run 2 (2026-11-29, 0.70.70, run 46290234723):** 236 builds (one, Metroid_V3.5-250923-1421,
+could not be downloaded), 1238 references each, 191 distinct breaks in 31 files. Per Nothing OS
+version: 4.1, 50 builds, 0 breaks; 5.0, 13 builds, 39 (run 1: 41-42; the dot icon pack's class
+is found under its 5.0 name since 0.70.61, the rest as listed below); 4.0, 31 builds: 0 on the
+builds from February 2026 on (Nothing Launcher 4.0.10), 24 to 26 on those from September 2025
+to January 2026 (launcher 4.0.2 to 4.0.9); 3.5, 38; 3.0 to 3.2, 44; 2.5 and 2.6, 100 to 103;
+2.0, 137; 1.5, 148. 0.70.70's new references (System UI's
 CommandQueue.onSystemBarAttributesChanged, the window manager's
-OrientationSensorJudge.onSensorChanged) are found on every 4.1 build (0 breaks). Which references
-break on the other versions, the early 4.0 builds among them, is in the run's report artifact,
-which could not be read from the development environment (its storage host is not reachable
-there); not yet listed. The tables
-below are run 1's.
+OrientationSensorJudge.onSensorChanged) break on no build.
+
+The early 4.0 builds lack, in the launcher: `com.nothing.cardhost.CardWidgetHostView` and its
+`onParseFinished`, `com.nothing.launcher.card.NavigableCardWidgetHostView` and
+`BaseLauncherCardHostView` (FocusRing, FrostedSurfaces, LandscapeGrid);
+`com.nothing.launcher.popup.NTArrowPopup` with `closeComplete`, `showForView` and
+`populateAndShowForView`, and `addDeepShortcutEntries` / `addSystemShortcutEntries`
+(Gamepad, PopupLandscape); DrawerBackground's `updateCustomColor` and `foregroundPaint`;
+FolderSheetLandscape's `appsList`, `matchedDeviceProfile` and `titleContainer`;
+`NTLauncher.handleConfigurationChanged` (Landscape); WidgetPickerLandscape's
+`isInPickerDetails`, `animationPageIndicatorByState` and `resetPageIndicator`. In System UI:
+`com.android.systemui.flags.FeatureFlagsClassicDebug` (LandscapeBouncer). The tables below are
+run 1's.
 
 `.github/workflows/hookcheck-all.yml`, run 43595792525, module at commit 00452b0 (0.70.54's
 hooks). Every build in github.com/spike0en/nothing_archive (232 builds of 13 phones) was
