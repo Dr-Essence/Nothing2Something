@@ -148,7 +148,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
-| 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Fixed (landscape size and turns confirmed on the phone; LSPosed's request seen working in the log) |
+| 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Landscape size: fixed (confirmed on the phone and in the log). Turns: fine from a minute after a reboot; the first three after it still waited 1 s (log of 13:35). Helium and IronFox in the module's scope, their full-screen part running (log) |
 | 0.70.65 | A home screen turn no longer waits a second | Not tested yet |
 | 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Glass after a turn: fixed (confirmed on the phone); the unlock turn not yet confirmed |
 | 0.70.63 | The OLED saver's hidden bar no longer comes back for silent notification updates | Not tested yet |
@@ -282,8 +282,9 @@ every build* below; *Verified* means checked on the phone).
   minutes, 17 fills). 0.70.66's log names what asks for the reloads: right after a reboot, 32
   of 34 came from Nothing's card host (com.nothing.cardhost → NTLauncher
   .notifyWidgetProvidersChanged: "widget providers changed"), 30 of them within 5 s; the
-  module never asks for them. Next: what makes the card host send so many (read in Nothing's
-  code), then a fix. Test F16 checks it.
+  module never asks for them. In the same log the first three home screen turns after the
+  reboot still waited the hold's full second, and the later ones did not. Next: what makes the
+  card host send so many (read in Nothing's code), then a fix. Tests F14 and F16 check it.
 - **Reported (2026-11-29, CMF Phone 1): with Glass settings screens on, the module's screens
   show their blur 1 to 2 s after they open; Recents is black at times.** Not in DebuG26
   (Recents was opened before its recording started). Needs: a screen recording of each; for
