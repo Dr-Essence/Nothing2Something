@@ -92,10 +92,12 @@ These rules come from an honest review of the project. They hold until Dr.Essenc
 2. **Design in pictures first.** Any visible change (Gaming Space, the final look, settings
    layout, banners) is shown as a mock-up and agreed before code is written for it. Code is
    built once, from the agreed picture.
-3. **One tester build a week.** Builds in between are for Dr.Essence's own phone only. Until
-   testing and stabilization phase 1 is complete the weekly tester build is a CI build (see
-   Releases below); after it, it is published as a GitHub Pre-release. The testers get the
-   weekly build, not every commit.
+3. **One tester build a week, from the alpha pre-releases on.** Once testing and
+   stabilization phase 1 is complete, the tester build is published weekly as a GitHub
+   Pre-release (see Releases below); builds in between are then for Dr.Essence's own phone
+   only, and the testers get the weekly build, not every commit. Until then there is no weekly
+   limit: a CI build goes to the testers whenever Dr.Essence decides it is worth testing
+   (Dr.Essence, 2026-11-29: the weekly rule is for the pre-releases).
 4. **Dr.Essence owns the code.** Every change is explained so it can be read and understood:
    what each part does and why, in plain words, with the file and line. Changes stay small
    enough to read in one sitting. This is the Kotlin course.

@@ -2449,8 +2449,10 @@ the screen: it uses only Android's own window settings.
 
 **New hooks in 0.70.70:** System UI's `CommandQueue.onSystemBarAttributesChanged` (Full screen's
 Always) and the window manager's `OrientationSensorJudge.onSensorChanged` (Check orientation on
-wake and unlock, which acts only on MediaTek's rotation sensor), both Android's own; the check
-on every build has not been run with them yet.
+wake and unlock), both Android's own; the check on every build has not been run with them yet.
+Check orientation on wake and unlock works with a "device orientation" rotation sensor (type
+27): the CMF Phone 1 has one, and so does the Phone (2) (a tester's debug report); not yet tried
+on a Phone (2).
 
 What this check cannot see: hooks found by their shape rather than their name (searched on the
 phone itself), and behaviour that changed under the same names. That is what testers find.
@@ -3751,7 +3753,7 @@ this order; they have no dates.
       problem found is fixed. No new features until it is done.
     - The README gets shorter: the history of builds moves to CHANGELOG.md.
     - Large source files are split, and automatic tests run on every build.
-    - One tester build a week.
+    - Testers get the CI builds; once this phase is done, alpha pre-releases follow, one a week.
 2. **Finish the three main features** to a quality worth showing:
     - the app drawer folders with their dot screen;
     - the dot-matrix app icons;
