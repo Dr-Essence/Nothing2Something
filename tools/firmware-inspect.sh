@@ -1,72 +1,132 @@
 #!/bin/bash
 # Run by .github/workflows/firmware-inspect.yml: unpacks one build and prints what is asked of
 # it to the job's log (the development session cannot reach the artifact storage).
-# Now (0.70.66, second part): what calls LauncherModel.refreshAndBindWidgetsAndShortcuts.
-# DebuG26 (29 November): it ran every 5 s on the launcher's model thread (each time loading
-# every app's widgets), which kept that thread from filling the pages out of view; DebuG23
-# (8 November) has it twice in 26 minutes. Prints every caller, their callers, and the task
-# classes in its stack (d3, p2, x7.v).
+# Now (0.70.67):
+#  1. framework.jar: how Android lays a window out beside the camera (WindowLayout.computeFrames)
+#     and what edge-to-edge enforcement does to a window's cutout mode (PhoneWindow,
+#     ViewRootImpl), for Full-screen apps' per-app "Camera area".
+#  2. services.jar: ActivityManagerService.killBackgroundProcesses and the process kill it
+#     makes, for restarting an app LSPosed just added to the module's scope.
+#  3. The launcher: what Nothing's card host does before it asks the launcher to reload its
+#     widget list (com.nothing.cardhost.f$e.handleMessage, card.z.i0 and d1), for the empty
+#     pages after a reboot (0.70.66's log: 32 of 34 reloads after boot came from there).
 set -e
 T=$1
 bash tools/firmware-collect.sh "$T" fw
 DEX=$(ls "$ANDROID_HOME"/build-tools/*/dexdump | sort -V | tail -1)
-mkdir -p dex
-for apk in $(find fw -path '*com.nothing.launcher*' -name '*.apk'); do
-  unzip -oq "$apk" 'classes*.dex' -d dex
-done
-for f in dex/classes*.dex; do "$DEX" -d "$f"; done > launcher.txt
+dump() { # dump <jar or apk>... -> dexdump text of every classes*.dex in them
+  rm -rf dexout && mkdir -p dexout
+  local i=0
+  for f in "$@"; do
+    i=$((i + 1))
+    mkdir -p "dexout/$i" && unzip -oq "$f" 'classes*.dex' -d "dexout/$i"
+  done
+  for d in dexout/*/classes*.dex; do "$DEX" -d "$d"; done
+}
+dump fw/"$T"/system/framework.jar > framework.txt
+dump fw/"$T"/system/services.jar > services.txt
+dump $(find fw -path '*com.nothing.launcher*' -name '*.apk') > launcher.txt
 python3 - <<'PY'
 import re
-text = open("launcher.txt", errors="replace").read()
-# Each method's disassembly starts with a line "|[offset] class.method:(signature)".
 head = re.compile(r"^\s*[0-9a-f]+:\s+\|\[[0-9a-f]+\] (\S+)\.([^.:]+):(\S+)\s*$")
-methods, current = [], None
-for line in text.split("\n"):
-    m = head.match(line)
-    if m:
-        current = [m.group(1), m.group(2), m.group(3), []]
-        methods.append(current)
-    elif current is not None and "|" in line:
-        current[3].append(line.split("|", 1)[1])
-    elif current is not None and line.strip() == "":
-        current = None
-
-shown = set()
-def show(m, limit=200):
-    key = (m[0], m[1], m[2])
-    if key in shown:
-        return
-    shown.add(key)
-    print("=" * 20, m[0] + "." + m[1] + ":" + m[2])
+def methods(path):
+    """Yields each method of a dexdump listing as [class, name, signature, lines], one at a
+    time: framework.jar's listing is far too large to hold in memory at once."""
+    cur = None
+    with open(path, errors="replace") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            m = head.match(line)
+            if m:
+                if cur is not None:
+                    yield cur
+                cur = [m.group(1), m.group(2), m.group(3), []]
+            elif cur is not None and "|" in line:
+                cur[3].append(line.split("|", 1)[1])
+            elif cur is not None and line.strip() == "":
+                yield cur
+                cur = None
+    if cur is not None:
+        yield cur
+def show(m, limit):
+    print("=" * 20, m[0] + "." + m[1] + ":" + m[2], f"({len(m[3])} lines)")
     for l in m[3][:limit]:
-        print("   ", l[:190])
+        print("   ", l[:200])
     if len(m[3]) > limit:
         print("    ...", len(m[3]) - limit, "more lines")
+def name(m):
+    return m[0] + "." + m[1] + ":" + m[2]
+edge = re.compile(r"\.m?[Ee]dgeToEdge\w*:")
+def sets_cutout(m):
+    return any("iput" in l and "WindowManager$LayoutParams;.layoutInDisplayCutoutMode" in l
+               for l in m[3])
 
-def names(m, *words):
-    return any(any(w in l for w in words) for l in m[3])
+# 1. framework.jar
+compute, edge_readers, cutout_setters, full = [], [], [], []
+count = 0
+for m in methods("framework.txt"):
+    count += 1
+    reads_edge = any(edge.search(l) for l in m[3])
+    sets = sets_cutout(m)
+    if m[0] == "android.view.WindowLayout" and m[1] == "computeFrames":
+        compute.append(m)
+    if reads_edge:
+        edge_readers.append(name(m))
+    if sets:
+        cutout_setters.append(name(m))
+    if m[0] in ("com.android.internal.policy.PhoneWindow", "android.view.ViewRootImpl",
+                "android.view.WindowLayout", "android.view.WindowManager$LayoutParams") and (
+            reads_edge or sets):
+        full.append(m)
+print("== framework.jar:", count, "methods")
+print("== 1a. WindowLayout.computeFrames")
+for m in compute:
+    show(m, 900)
+print("== 1b. methods that read PhoneWindow.mEdgeToEdgeEnforced or any *EdgeToEdge* field")
+for n in edge_readers:
+    print("   ", n)
+print("== 1c. framework methods that set a window's layoutInDisplayCutoutMode")
+for n in cutout_setters:
+    print("   ", n)
+print("== 1d. those of them in PhoneWindow, ViewRootImpl, WindowLayout and LayoutParams")
+for m in full:
+    if m[1] == "generateLayout":
+        # Long: only the parts around the cutout mode and edge-to-edge.
+        print("=" * 20, name(m), "(excerpts)")
+        for i, l in enumerate(m[3]):
+            if "layoutInDisplayCutoutMode" in l or re.search(r"[Ee]dgeToEdge", l):
+                for x in m[3][max(0, i - 12): i + 4]:
+                    print("   ", x[:200])
+                print("    --")
+    else:
+        show(m, 300)
 
-print("== methods:", len(methods))
-def callers(target):
-    return [m for m in methods if any(target in l for l in m[3])]
-level1 = callers("LauncherModel;.refreshAndBindWidgetsAndShortcuts")
-print("== callers of refreshAndBindWidgetsAndShortcuts")
-for m in level1:
-    show(m, 80)
-print("== their callers")
-for m in level1:
-    sig = "L" + m[0].replace(".", "/") + ";." + m[1] + ":"
-    for c in callers(sig):
-        show(c, 60)
-print("== the task classes in its stack")
-for m in methods:
-    if m[0] in ("com.android.launcher3.d3", "com.android.launcher3.p2", "x7.v") and m[1] in (
-            "run", "execute", "update", "<init>"):
-        show(m, 60)
-print("== NTLauncher.rebindCallbacks and Launcher.onHandleConfigurationChanged")
-for m in methods:
-    if (m[0], m[1]) in (("com.nothing.launcher.NTLauncher", "rebindCallbacks"),
-                        ("com.android.launcher3.Launcher", "onHandleConfigurationChanged")):
-        show(m, 80)
+# 2. services.jar
+count = 0
+print("== 2. ActivityManagerService.killBackgroundProcesses and ProcessList.killPackageProcessesLSP")
+for m in methods("services.txt"):
+    count += 1
+    if (m[0], m[1]) in (("com.android.server.am.ActivityManagerService", "killBackgroundProcesses"),
+                        ("com.android.server.am.ProcessList", "killPackageProcessesLSP")):
+        show(m, 400)
+print("== services.jar:", count, "methods")
 
+# 3. the launcher
+card, senders = [], []
+count = 0
+for m in methods("launcher.txt"):
+    count += 1
+    if (m[0], m[1]) in (("com.nothing.cardhost.f$e", "handleMessage"),
+                        ("com.nothing.launcher.card.z", "i0"),
+                        ("com.nothing.launcher.card.z", "d1")):
+        card.append(m)
+    elif m[0] != "com.nothing.cardhost.f$e" and any("Lcom/nothing/cardhost/f$e;" in l for l in m[3]):
+        senders.append(m)
+print("== launcher:", count, "methods")
+print("== 3. Nothing's card host before a widget list reload")
+for m in card:
+    show(m, 220)
+print("== 3b. who uses com.nothing.cardhost.f$e")
+for m in senders:
+    show(m, 120)
 PY
