@@ -52,8 +52,28 @@ internal object WakeOrientation {
     /** Gravity's size in m/s² for a phone held still (not being swung). */
     private const val STILL_MIN = 7f
     private const val STILL_MAX = 12.5f
-    /** Tilted further from upright than this (lying flat on a table): no answer. */
-    private const val MAX_TILT = 60
+    /**
+     * How far the phone may lean back (screen towards the sky, a positive tilt) and still
+     * count, in degrees, for rotation 0, 1, 2 and 3: the limits of Android's own accelerometer
+     * judge (WindowOrientationListener.AccelSensorJudge.mTiltToleranceConfig, read in the CMF
+     * Phone 1's services.jar from DebuG26): 70° upright, 65° on either side, 60° upside down.
+     * That judge is not the one in use when this check runs (it runs only with MediaTek's
+     * dev_orient sensor), so the phone's own setting for it is not read; its defaults are the
+     * measure of "clearly held this way".
+     *
+     * Mistake recorded (0.70.64, DebuG26): one limit of 60° for every side. Both unlocks in
+     * the log were held upright (angle 350° and 11°) leaning back 66° and 67°, the usual way
+     * a phone is looked down at, and were turned away as "lying flat", so a turn the sensor
+     * had kept from before stayed on screen (10:42:50: landscape, upright in the hand, for
+     * 1.4 s until the sensor itself reported portrait).
+     */
+    private val leanBackLimits = intArrayOf(70, 65, 60, 65)
+    /**
+     * How far the phone may lean forward (screen towards the ground, a negative tilt), as
+     * before 0.70.64: no report against it, so kept (Android's judge stops at 25°, which
+     * would leave out a phone held above the face in bed).
+     */
+    private const val MAX_LEAN_FORWARD = 60
     /** How far from straight up / sideways the phone may be held and still count. */
     private const val MAX_OFF_AXIS = 30
 
@@ -163,7 +183,7 @@ internal object WakeOrientation {
         val offAxis = abs(angle - rotation * 90).let { if (it > 180) 360 - it else it }
         val reason = when {
             size < STILL_MIN || size > STILL_MAX -> "moving"
-            abs(tilt) > MAX_TILT -> "lying flat"
+            tilt > leanBackLimits[rotation] || tilt < -MAX_LEAN_FORWARD -> "lying flat"
             offAxis > MAX_OFF_AXIS -> "between two sides"
             !XposedHelpers.getBooleanField(listener, "mEnabled") -> "screen off again"
             else -> null

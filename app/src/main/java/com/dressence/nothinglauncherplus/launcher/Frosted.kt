@@ -78,15 +78,28 @@ internal object Frosted {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
 
-    /** The blurred wallpaper at a third of the screen's size, or null (tint only). */
-    @Volatile private var picture: Bitmap? = null
-    private var pictureWidth = 0
-    private var pictureHeight = 0
+    /**
+     * The blurred wallpaper for each way the screen has been turned ("360x800" upright,
+     * "800x360" on its side), at a third of the screen's size, with when it was made. Main
+     * thread only.
+     *
+     * Mistake recorded (0.70.64, Dr.Essence's DebuG26 recording at 1:25.6): one picture was
+     * kept for whichever way the screen was turned. After a turn every glass surface drew the
+     * other way's picture against the turned screen (grass behind the battery widget, where
+     * the sky is) until the new capture came, 0.7 to 1.8 s later in the log. Each way now
+     * keeps its own picture, so a turn shows the right one at once; a way not seen yet shows
+     * the tint alone until its picture is made, as Nothing's glass does without a picture.
+     */
+    private val pictures = HashMap<String, Made>()
+
+    /** One picture and when it was made (uptime ms). */
+    private class Made(val bitmap: Bitmap, val time: Long)
+
     private var building = false
-    /** When the picture was made, and when making one last failed (tried again after 10 s). */
-    private var pictureTime = 0L
+    /** When making a picture last failed (tried again after 10 s). */
     private var failedTime = 0L
-    private var live = false
+    /** Whether the wallpaper is live: found by the worker as it makes a picture. */
+    @Volatile private var live = false
     private var listening = false
     /**
      * Every surface that drew glass, with where it was on the screen when last looked at
@@ -107,9 +120,8 @@ internal object Frosted {
     private fun paint(surface: View, screenX: Float, screenY: Float, scale: Float,
             tintPercent: Int): Paint {
         val context = surface.context
-        ensurePicture(context)
+        val bitmap = pictureFor(context)
         val tint = tint(context, tintPercent)
-        val bitmap = picture
         // Made again only when the picture or the tint changes, not at every frame; one paint
         // for every surface, used at once on the main thread.
         if (bitmap == null) {
@@ -217,19 +229,30 @@ internal object Frosted {
         }
     }
 
-    /** Builds the picture once (again after the wallpaper or the screen size changes). */
-    private fun ensurePicture(context: Context) {
+    /**
+     * The picture for the screen as it is turned now, or null (the tint alone) while it is
+     * made. Made the first time each way is drawn, and again for a live wallpaper once it is
+     * older than [LIVE_REFRESH_MS] (the older one is drawn meanwhile, as before).
+     */
+    private fun pictureFor(context: Context): Bitmap? {
         val metrics = context.resources.displayMetrics
         val width = metrics.widthPixels / DOWNSCALE
         val height = metrics.heightPixels / DOWNSCALE
+        if (width <= 0 || height <= 0) {
+            return null
+        }
+        val key = "${width}x$height"
+        val made = pictures[key]
         val now = SystemClock.uptimeMillis()
-        val fresh = !live || now - pictureTime < LIVE_REFRESH_MS
-        if (picture != null && width == pictureWidth && height == pictureHeight && fresh) {
-            return
+        val fresh = made != null && (!live || now - made.time < LIVE_REFRESH_MS)
+        if (!fresh && !building && now - failedTime >= RETRY_MS) {
+            make(context, width, height, key)
         }
-        if (building || width <= 0 || height <= 0 || now - failedTime < RETRY_MS) {
-            return
-        }
+        return made?.bitmap
+    }
+
+    /** Makes the picture for [key] off the main thread; every glass surface shows it when done. */
+    private fun make(context: Context, width: Int, height: Int, key: String) {
         building = true
         listen(context)
         val app = context.applicationContext
@@ -246,24 +269,34 @@ internal object Frosted {
                     failedTime = SystemClock.uptimeMillis()
                     return@post
                 }
-                pictureTime = SystemClock.uptimeMillis()
-                picture = built
-                pictureWidth = width
-                pictureHeight = height
-                // Every glass surface shows the new picture (also a live wallpaper's refresh).
+                // A live wallpaper is captured as the screen is turned at that moment: turned
+                // again while it was made, the capture belongs to the other way, so it is not
+                // kept under [key]. A still wallpaper's picture depends only on the size, so it
+                // is always kept.
+                val metrics = context.resources.displayMetrics
+                val turnedMeanwhile = metrics.widthPixels / DOWNSCALE != width ||
+                    metrics.heightPixels / DOWNSCALE != height
+                if (live && turnedMeanwhile) {
+                    built.recycle()
+                } else {
+                    pictures[key] = Made(built, SystemClock.uptimeMillis())
+                }
+                // Every glass surface draws again: with the new picture (also a live
+                // wallpaper's refresh), or, for a capture not kept, asking for the picture of
+                // the way the screen is turned now (nothing else would redraw them meanwhile).
                 ArrayList(tracked.keys).forEach { it.invalidate() }
             }
         }
     }
 
-    /** A new wallpaper: a new picture, built the next time a surface draws. */
+    /** A new wallpaper: new pictures, made the next time a surface draws each way. */
     private fun listen(context: Context) {
         if (listening) {
             return
         }
         listening = true
         WallpaperManager.getInstance(context).addOnColorsChangedListener({ _, _ ->
-            picture = null
+            pictures.clear()
         }, main)
     }
 

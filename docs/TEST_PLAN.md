@@ -155,6 +155,7 @@ For now only C2, C3 and C8 (crashes and battery). The rest waits for the dot mat
 | E7 | Glass open drawer folders | OFF | An opened drawer folder shows the glass behind it |
 | E8 | Glass settings screens (Module page) | DK, OFF | This app's screens are frosted at once, no force stop needed |
 | E9 | Each glass option with a live wallpaper | | Works or falls back cleanly; no black or frozen picture |
+| E10 | Glass widgets (or glass folders) on, Home screen rotation on: turn the phone to landscape and back five times, watching the glass right after each turn; with a still and with a live wallpaper | P / L | Right after a turn the glass shows the wallpaper that is behind it (the first turn each way may show the plain tint for a moment); never another part of the wallpaper (DebuG26 on 0.70.63: grass behind the battery widget where the sky is, for up to 1.8 s; fix in 0.70.64, not yet confirmed) |
 
 ## F. Rotation and landscape
 
@@ -172,7 +173,7 @@ For now only C2, C3 and C8 (crashes and battery). The rest waits for the dot mat
 | F10 | Living Worlds / Palette Cycle in landscape, each framing | | The chosen part of the scene shows; turning is smooth |
 | F11 | Lock screen rotation (test) on: unlock with the fingerprint in portrait, then with the phone turned | SUI, RB | Portrait unlocks as without the module, on every phone. Turned: unlocks on MediaTek phones (CMF Phone 1). On Snapdragon phones Hook health lists *landscape fingerprint* as left out; report the turned result either way (0.70.61: on a Phone (2) the fingerprint failed in portrait too; fix in 0.70.62, not yet confirmed) |
 | F12 | Wake the phone with the power button and enter the PIN, ten times: also after a double press of power, with the phone held turned, and from the always-on display; with Lock screen rotation (test) on, then off | RB | The PIN keys answer at once every time (reported 2026-11-28 on the CMF Phone 1: sometimes they ignored touches until quick settings were pulled down and a tile long-pressed; cause not known) |
-| F13 | Check orientation on wake and unlock on: lock, then unlock held upright, ten times (also after the phone lay sideways or in a pocket, and with Home screen rotation on) | RB | The screen stays portrait through the unlock; it never turns to landscape and back (reported 2026-11-28 on the CMF Phone 1: almost every unlock, however it was held; cause not known) |
+| F13 | Check orientation on wake and unlock on: lock, then unlock held upright and leaning back as when looking down at it, ten times (also after the phone lay sideways or in a pocket, and with Home screen rotation on) | RB | The screen stays portrait through the unlock; it never turns to landscape and back (reported 2026-11-28 on the CMF Phone 1: almost every unlock; DebuG26 showed the unlock check taking a phone leaning back 66° to 67° for one lying flat; fix in 0.70.64, not yet confirmed) |
 
 ## G. Status bar and quick settings (System UI)
 

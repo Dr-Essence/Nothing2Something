@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.63, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.64, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.63** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.64** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -147,6 +147,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Not tested yet |
 | 0.70.63 | The OLED saver's hidden bar no longer comes back for silent notification updates | Not tested yet |
 | 0.70.62 | Vector: each app's hooks installed once; the landscape fingerprint left out on Snapdragon | Not tested yet |
 | 0.70.61 | Two Nothing OS 5 names found; the rest mapped | Not tested yet |
@@ -265,14 +266,35 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
-- **Reported (2026-11-28, CMF Phone 1): with Check orientation on wake and unlock on, almost
-  every unlock turns the screen to landscape and back to portrait, however the phone is
-  held.** Cause not known; the code allows two: the rotation kept from before the screen went
-  off (RotationSensor, with Home screen rotation or Lock screen rotation on) applied as the
-  lock screen goes, before the unlock check corrects it; or the unlock check averaging old
-  accelerometer samples (it does not look at their time). Needs: the LSPosed log with
-  Diagnostic logging on over a few unlocks that turn (its "wake orientation (unlock)" and
-  "rotation sensor: reports" lines tell the two apart). Test F13 in docs/TEST_PLAN.md checks it.
+- **Fix in 0.70.64, not yet confirmed: with Check orientation on wake and unlock on, almost
+  every unlock turned the screen to landscape and back** (reported 2026-11-28, CMF Phone 1).
+  Cause, from DebuG26: the unlock check took a phone held upright but leaning back 66° to 67°
+  (as when looking down at it) for one lying flat, so the rotation kept from before the screen
+  went off stayed until the sensor's next report. Needs: test F13.
+- **Fix in 0.70.64, not yet confirmed: right after a turn, glass showed another part of the
+  wallpaper** for 0.7 to 1.8 s (DebuG26: the picture made for the other way the screen was
+  turned). Needs: test E10.
+- **Reported (DebuG26, CMF Phone 1): in landscape the home screen's icons are smaller, and no
+  item can be moved into the empty strips at both sides.** Cause: the landscape grid gives
+  every page portrait-size cells (9 × 4, 203 px) unless one page holds more than that; then
+  every page gets a row for each portrait column (9 × 5) with smaller cells (168 px), centred,
+  which leaves about 245 px empty at each side. Page 2 holds a 5 × 2 widget, five 2 × 2
+  widgets, a 3 × 2 clock and a shortcut: 37 cells against 36 (DebuG24, 8 November, still had
+  the 203 px cells). Proposed: the same 9 columns spread over the whole width (mock-up, not
+  yet agreed).
+- **Found in DebuG26: a home screen turn waits up to a second.** The module holds the
+  launcher's drawing during a turn until every page is filled (Clean rotation); in 7 of the 9
+  turns held, its 1 s limit ran out first, and the window manager waited 1.2 s for the
+  launcher (finishDrawing of orientation change, 1186 ms at 10:40:22.8). Likely cause, not yet
+  checked in Nothing Launcher's code: Launcher3 fills the pages out of view only after its
+  first frame, which the hold stops. Needs: that check, then a fix.
+- **Reported (2026-11-29, CMF Phone 1): with Glass settings screens on, the module's screens
+  show their blur 1 to 2 s after they open; Recents is black at times.** Not in DebuG26
+  (Recents was opened before its recording started). Needs: a screen recording of each; for
+  Recents, whether the background or the app previews are black.
+- **Found in DebuG26: the Running services shortcut is a plain white circle.** Nothing
+  Launcher puts an icon that is not adaptive on a white circle, and the shortcut's icon is a
+  white drawing. Proposed: an adaptive icon, the white chip on black (mock-up, not yet agreed).
 - **Reported (2026-11-28, CMF Phone 1): the PIN screen sometimes ignores touches after the
   power button wakes the phone.** The keys answer again once quick settings are pulled down
   and a tile is long-pressed, which asks for the PIN again. Cause not known. In the module,
@@ -338,6 +360,28 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.64, unlocking no longer turns the screen to landscape and back; glass right after a
+  turn.** Both found in Dr.Essence's DebuG26 (0.70.63, CMF Phone 1).
+  *Unlocking (test F13):* Check orientation on wake and unlock reads the accelerometer and
+  took any phone leaning more than 60° from upright for one lying flat. Both unlocks in the
+  log were held upright, leaning back 66° and 67°, the usual way a phone is looked down at;
+  refused, the rotation the sensor had kept from before stayed, and at 10:42:50 the screen
+  showed landscape for 1.4 s until the sensor reported portrait. The limits are now those of
+  Android's own accelerometer judge, read in this phone's services.jar
+  (AccelSensorJudge.mTiltToleranceConfig): leaning back up to 70° upright, 65° on either side,
+  60° upside down; leaning forward up to 60°, as before (system/WakeOrientation.kt).
+  *Glass after a turn (test E10):* one blurred picture of the wallpaper was kept, for
+  whichever way the screen was turned. Right after a turn every glass surface drew the other
+  way's picture (the recording at 1:25.6: grass behind the battery widget, where the sky is)
+  until a new one was made, 0.7 to 1.8 s later in the log. Each way now keeps its own
+  picture, so a turn shows the right one at once; a way not seen yet shows the plain tint
+  until its picture is made, as Nothing's glass does without a picture, and a live
+  wallpaper's capture taken while the screen turned is not kept for the wrong way
+  (launcher/Frosted.kt). **Checked:** builds with the real Xposed API (assembleRelease, lint
+  included); the new limits and the per-way pictures read back from the APK (dexdump); the
+  tilt table read in the phone's services.jar. **Not checked:** on the phone. **To test:**
+  F13 and E10. **Way back:** the previous CI build, 0.70.63 (Backup → Export first, then
+  install it over this one).
 - **0.70.63, the OLED saver's hidden bar no longer comes back for silent notification
   updates.** Found in the same Phone (2) tester's debug report (0.70.61; the saver set to hide
   the bar at once). A standby clock app updated its notification every 10 s; System UI
