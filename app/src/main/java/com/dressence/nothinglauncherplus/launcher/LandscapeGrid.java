@@ -81,7 +81,7 @@ final class LandscapeGrid {
     private static final int CELL_LAYOUT_WORKSPACE = 0;
     /** Fewest rows a landscape page has, however low the screen. */
     private static final int MIN_ROWS = 2;
-    /** The longest a rotation may hold the launcher's drawing while its pages are rebuilt. */
+    /** The longest a rotation may hold the launcher's drawing while the page in view is rebuilt. */
     private static final long HOLD_DRAW_MS = 1000;
     /** How Launcher.bindInflatedItems words the delete of an item bound onto a taken cell. */
     private static final String COLLISION_DELETE = "Collision while binding";
@@ -168,13 +168,13 @@ final class LandscapeGrid {
     private View heldRoot;
     private ViewTreeObserver.OnPreDrawListener heldDraw;
     /**
-     * The hold's time limit ran out before the pages were filled: the half-built pages show.
-     * Logged with how long it waited, to tell this apart from a hold that never started.
+     * The hold's time limit ran out before the page in view was bound: the half-built page
+     * shows. Logged with how long it waited, to tell this apart from a hold that never started.
      */
     private final Runnable releaseLater = Hooks.guard("rotation release", () -> {
         if (heldDraw != null) {
             Hooks.log("rotation hold: let go after " + HOLD_DRAW_MS
-                    + " ms, the pages were not filled yet");
+                    + " ms, the page in view was not bound yet");
         }
         releaseDrawing();
     });
@@ -649,11 +649,44 @@ final class LandscapeGrid {
      * A rotation relays the launcher out and rebinds its pages, and the pages are filled a
      * moment later: the first frames on the turned screen showed the old pages stretched to it,
      * then empty pages, then the items. While Android turns the screen it keeps showing the
-     * last frame until the app draws, so drawing is held from the rebind until the pages are
-     * filled and arranged (as the launcher itself does at startup), for a second at most: the
-     * turn goes straight to the finished screen.
+     * last frame until the app draws, so drawing is held from the rebind until the page in
+     * view is filled and arranged, for a second at most: the turn goes straight to the
+     * finished page. The pages out of view are filled after that first frame, the way the
+     * launcher fills them.
+     *
+     * <p>Mistake recorded (0.70.65, DebuG26): the hold waited for every page
+     * (finishBindingItems). Nothing OS 4.1's launcher binds the page in view, then
+     * onInitialBindComplete hands the other pages and finishBindingItems to a
+     * ViewOnDrawExecutor, which runs them only once the workspace has drawn
+     * (ModelCallbacks.onInitialBindComplete, ViewOnDrawExecutor.onDraw and run, read with
+     * tools/firmware-inspect.sh in Tetris_B4.1-260928-1140). The hold stopped that very draw,
+     * so in 7 of the 9 turns logged it waited out its 1 s (10:40:21.835 the launcher's draw
+     * cancelled, 22.763 let go, the window manager waiting 1186 ms for the launcher), and the
+     * other pages were filled after it all the same. It now lets go once the page in view is
+     * bound: onInitialBindComplete.
      */
     private void hookRebindHold() {
+        // The release first: without it a hold would only end at its time limit.
+        boolean releases = !XposedBridge.hookAllMethods(launcherClass, "onInitialBindComplete",
+                new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        // Posted after the arrangement of the page in view, which its binds
+                        // posted before this (hookArrange): the page draws arranged.
+                        main.post(Hooks.guard("rotation release", () -> {
+                            long waited = android.os.SystemClock.uptimeMillis() - heldSince;
+                            if (heldDraw != null && waited > HOLD_DRAW_MS / 2) {
+                                Hooks.log("rotation hold: the page in view was ready after "
+                                        + waited + " ms");
+                            }
+                            releaseDrawing();
+                        }));
+                    }
+                }).isEmpty();
+        if (!releases) {
+            Hooks.skipped("clean rotation hold", "Launcher.onInitialBindComplete not found,"
+                    + " so turns are not held");
+        }
         XposedHelpers.findAndHookMethod(launcherClass, "rebindCallbacks", new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
@@ -666,20 +699,9 @@ final class LandscapeGrid {
                     setCrowded(modelCrowded(gridFor(profile, false)));
                 }
                 placed.clear(); // New pages: their first places are not edits.
-                holdDrawing((Activity) param.thisObject);
-            }
-        });
-        XposedBridge.hookAllMethods(launcherClass, "finishBindingItems", new XC_MethodHook() {
-            @Override
-            protected void afterHookedMethod(MethodHookParam param) {
-                // After the arrangement, which finishBindingItems also posts.
-                main.post(Hooks.guard("rotation release", () -> {
-                    long waited = android.os.SystemClock.uptimeMillis() - heldSince;
-                    if (heldDraw != null && waited > HOLD_DRAW_MS / 2) {
-                        Hooks.log("rotation hold: pages filled after " + waited + " ms");
-                    }
-                    releaseDrawing();
-                }));
+                if (releases) {
+                    holdDrawing((Activity) param.thisObject);
+                }
             }
         });
     }

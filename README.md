@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.64, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.65, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.64** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.65** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -147,6 +147,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.65 | A home screen turn no longer waits a second | Not tested yet |
 | 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Not tested yet |
 | 0.70.63 | The OLED saver's hidden bar no longer comes back for silent notification updates | Not tested yet |
 | 0.70.62 | Vector: each app's hooks installed once; the landscape fingerprint left out on Snapdragon | Not tested yet |
@@ -282,12 +283,11 @@ every build* below; *Verified* means checked on the phone).
   widgets, a 3 × 2 clock and a shortcut: 37 cells against 36 (DebuG24, 8 November, still had
   the 203 px cells). Proposed: the same 9 columns spread over the whole width (mock-up, not
   yet agreed).
-- **Found in DebuG26: a home screen turn waits up to a second.** The module holds the
-  launcher's drawing during a turn until every page is filled (Clean rotation); in 7 of the 9
-  turns held, its 1 s limit ran out first, and the window manager waited 1.2 s for the
-  launcher (finishDrawing of orientation change, 1186 ms at 10:40:22.8). Likely cause, not yet
-  checked in Nothing Launcher's code: Launcher3 fills the pages out of view only after its
-  first frame, which the hold stops. Needs: that check, then a fix.
+- **Fix in 0.70.65, not yet confirmed: a home screen turn waited up to a second** (DebuG26).
+  The module's hold of the launcher's drawing during a turn (Clean rotation) waited for every
+  page, and Nothing's launcher fills the pages out of view only after the first frame, which
+  the hold stopped: 7 of the 9 turns logged waited out the 1 s limit. It now lets go once the
+  page in view is ready. Needs: test F14.
 - **Reported (2026-11-29, CMF Phone 1): with Glass settings screens on, the module's screens
   show their blur 1 to 2 s after they open; Recents is black at times.** Not in DebuG26
   (Recents was opened before its recording started). Needs: a screen recording of each; for
@@ -360,6 +360,24 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.65, a home screen turn no longer waits a second.** Found in Dr.Essence's DebuG26
+  (0.70.63, CMF Phone 1). During a turn the module holds the launcher's drawing, so the turned
+  screen appears finished rather than half-built (Clean rotation). It waited for every page to
+  be filled (finishBindingItems), but Nothing OS 4.1's launcher fills the pages out of view
+  only after its first frame: ModelCallbacks.onInitialBindComplete hands them, and
+  finishBindingItems, to a ViewOnDrawExecutor that runs once the workspace has drawn (read
+  with tools/firmware-inspect.sh in the CMF Phone 1's 4.1 build, Tetris_B4.1-260928-1140). The
+  hold stopped that very frame: in 7 of the 9 turns logged it waited out its 1 s limit
+  (10:40:21.835 the launcher's draw cancelled, 22.763 let go; the window manager waited
+  1186 ms for the launcher). The hold now lets go once the page in view is bound and arranged
+  (onInitialBindComplete); the pages out of view are filled after the first frame, as the
+  launcher fills them (launcher/LandscapeGrid.java). **Checked:** builds with the real Xposed
+  API (assembleRelease, lint included); the new hook and the release read back from the APK
+  (dexdump); the launcher's bind order in its 4.1 code. **Not checked:** on the phone; whether
+  the 4.0 and 5.0 launchers have onInitialBindComplete (AOSP's Launcher3 has had it since
+  Android 12; where it is missing, turns are not held and Hook health lists *clean rotation
+  hold*). **To test:** F14. **Way back:** the previous CI build, 0.70.64 (Backup → Export
+  first, then install it over this one).
 - **0.70.64, unlocking no longer turns the screen to landscape and back; glass right after a
   turn.** Both found in Dr.Essence's DebuG26 (0.70.63, CMF Phone 1).
   *Unlocking (test F13):* Check orientation on wake and unlock reads the accelerometer and
@@ -2196,7 +2214,7 @@ working somewhere); the last update says which version it describes.
 <details open>
 <summary><b>Which phones and versions</b> · checked against every Nothing OS build, without a phone</summary>
 
-*As of 0.70.62.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
+*As of 0.70.65.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
 others, every build of every Nothing and CMF phone in
 [nothing_archive](https://github.com/spike0en/nothing_archive) (232 builds, 13 phones, Nothing OS
 1.5 to 5.0) was checked automatically: each build's Nothing Launcher, System UI, Settings and
@@ -2220,6 +2238,12 @@ there):** the fingerprint on the turned lock screen is built for MediaTek phones
 SurfaceFlinger tells Qualcomm's composer which layer is the fingerprint's by the layer's name,
 the name the module changed. On **Vector**, which can report an app as ready more than once,
 each app's hooks are installed once.
+
+**One launcher hook added since the last full check (0.70.65):** Launcher.onInitialBindComplete,
+which lets a home screen turn draw as soon as the page in view is ready. It is in the CMF Phone
+1's Nothing OS 4.1 launcher and in Android's own launcher since Android 12; the check on every
+build has not been rerun for it. Where it is missing, turns are simply not held, and Hook
+health lists *clean rotation hold*.
 
 What this check cannot see: hooks found by their shape rather than their name (searched on the
 phone itself), and behaviour that changed under the same names. That is what testers find.

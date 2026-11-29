@@ -192,7 +192,7 @@ to re-find it | what breaks if missing (skip vs half-applied/crash)
 | :454 | `CellLayout.isOccupied(int,int)` | aosp | yes | | throws → **delete guard below not installed** |
 | :87,465-476 | `ModelWriter.deleteItemFromDatabase(ItemInfo, String)` + reason prefix `"Collision while binding"` | aosp + str | yes (`Launcher.bindInflatedItems`: `"Collision while binding workspace item: "`) | AOSP log text | **item loss path** (§2 F1) |
 | :508-516 | `Workspace.mWorkspaceScreens` (`IntSparseArrayMap`, `size()/valueAt()`), `BubbleTextView.getIconSize()` | aosp | yes | | runtime |
-| :637-652 | `Launcher.rebindCallbacks()`, `finishBindingItems` | aosp | yes | | skip |
+| :668-708 | `Launcher.rebindCallbacks()`, `onInitialBindComplete(IntSet,RunnableList,RunnableList,int,boolean)` (0.70.65; `hookAllMethods`, empty on rename) | aosp | yes | | none found: *clean rotation hold* skipped, turns not held |
 | :679 | `dispatchDeviceProfileChanged()` | aosp | yes | | |
 | :708-747 | `getHotseat()`, `Hotseat.mHasVerticalHotseat`, `getCountY()`, `markCellsAsUnoccupiedForView/OccupiedForView(View)`, `DeviceProfile.numShownHotseatIcons`, `resetCellSize(DeviceProfile)`, `setGridSize(int,int)`, `getCellXFromOrder/getCellYFromOrder(int)` | aosp | yes | | inside guard |
 | :768-804 | `CellLayout.mCountX/mCountY`, `setGridSize`, `applyDisplaySpan(int,int)` | aosp/nt | yes | | |
