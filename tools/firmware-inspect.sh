@@ -1,12 +1,11 @@
 #!/bin/bash
 # Run by .github/workflows/firmware-inspect.yml: unpacks one build and prints what is asked of
 # it to the job's log (the development session cannot reach the artifact storage).
-# Now (0.70.66): how the launcher fills the pages out of view after a bind, and what throws
-# that work away. DebuG26: after every turn only the page in view was filled; the log shows
-# "LauncherBinder: Starting async inflation", "ViewOnDrawExecutor: Cancelling tasks" and "Too
-# many consecutive reloads, skipping obsolete view inflation", and pages 2 and 3 got their
-# widgets only minutes later. Prints every method that logs or calls those, the binder's
-# workspace methods, ModelCallbacks' bind methods and the small runnables they hand around.
+# Now (0.70.66, second part): what calls LauncherModel.refreshAndBindWidgetsAndShortcuts.
+# DebuG26 (29 November): it ran every 5 s on the launcher's model thread (each time loading
+# every app's widgets), which kept that thread from filling the pages out of view; DebuG23
+# (8 November) has it twice in 26 minutes. Prints every caller, their callers, and the task
+# classes in its stack (d3, p2, x7.v).
 set -e
 T=$1
 bash tools/firmware-collect.sh "$T" fw
@@ -48,35 +47,26 @@ def names(m, *words):
     return any(any(w in l for w in words) for l in m[3])
 
 print("== methods:", len(methods))
-print("== methods logging the inflation, the reload skip or the cancel")
+def callers(target):
+    return [m for m in methods if any(target in l for l in m[3])]
+level1 = callers("LauncherModel;.refreshAndBindWidgetsAndShortcuts")
+print("== callers of refreshAndBindWidgetsAndShortcuts")
+for m in level1:
+    show(m, 80)
+print("== their callers")
+for m in level1:
+    sig = "L" + m[0].replace(".", "/") + ";." + m[1] + ":"
+    for c in callers(sig):
+        show(c, 60)
+print("== the task classes in its stack")
 for m in methods:
-    if names(m, '"Starting async inflation"', '"Starting sync inflation"',
-             'Too many consecutive reloads', '"Cancelling tasks"', '"Calling onCompleteSignal"'):
-        show(m, 260)
-print("== the binder (BaseLauncherBinder and its inner classes)")
+    if m[0] in ("com.android.launcher3.d3", "com.android.launcher3.p2", "x7.v") and m[1] in (
+            "run", "execute", "update", "<init>"):
+        show(m, 60)
+print("== NTLauncher.rebindCallbacks and Launcher.onHandleConfigurationChanged")
 for m in methods:
-    if "model.BaseLauncherBinder" in m[0]:
-        show(m, 160)
-print("== ModelCallbacks: binding, pending binds, finishing")
-for m in methods:
-    if m[0] == "com.android.launcher3.ModelCallbacks" and m[1] in (
-            "startBinding", "clearPendingBinds", "finishBindingItems", "bindInflatedItems",
-            "onInitialBindComplete", "bindItems", "bindScreens", "getPagesToBindSynchronously"):
-        show(m, 120)
-print("== the runnables onInitialBindComplete hands around (r3, s3, t3) and NTLauncher's e0")
-for m in methods:
-    if m[0] in ("com.android.launcher3.r3", "com.android.launcher3.s3", "com.android.launcher3.t3",
-                "com.nothing.launcher.e0"):
-        show(m, 40)
-print("== LauncherModel: startLoader, addCallbacksAndLoad, rebindCallbacks, forceReload")
-for m in methods:
-    if m[0] == "com.android.launcher3.LauncherModel" and m[1] in (
-            "startLoader", "addCallbacksAndLoad", "rebindCallbacks", "forceReload",
-            "stopLoader"):
-        show(m, 140)
-print("== who calls rebindCallbacks or forceReload in the launcher")
-for m in methods:
-    if names(m, "LauncherModel;.rebindCallbacks", "Launcher;.rebindCallbacks",
-             "LauncherModel;.forceReload"):
-        print("call:", m[0] + "." + m[1])
+    if (m[0], m[1]) in (("com.nothing.launcher.NTLauncher", "rebindCallbacks"),
+                        ("com.android.launcher3.Launcher", "onHandleConfigurationChanged")):
+        show(m, 80)
+
 PY
