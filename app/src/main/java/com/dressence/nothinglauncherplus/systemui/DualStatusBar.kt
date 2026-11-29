@@ -64,8 +64,11 @@ internal object DualStatusBar {
     private const val CLS_BAR = "com.android.systemui.statusbar.phone.PhoneStatusBarView"
     private const val CLS_CLOCK = "com.android.systemui.statusbar.policy.Clock"
 
-    /** The gap left between the clock's text and the second row, in clock text heights. */
-    private const val GAP = 0.3f
+    /**
+     * The gap left between the clock's text and the second row, in clock text heights (the
+     * pill keeps clear of the second row by it too: DualStatusBarPill).
+     */
+    internal const val GAP = 0.3f
 
     // ---- the settings, as read when System UI started ------------------------------------
 
@@ -160,6 +163,12 @@ internal object DualStatusBar {
                 }
             })
         XposedBridge.hookAllMethods(bar, "onConfigurationChanged", arrange)
+        // Nothing's pill (a timer, a recording, a call) beside the clock on the first row.
+        try {
+            DualStatusBarPill.install()
+        } catch (t: Throwable) {
+            Hooks.skipped("dual status bar pill", "left as Nothing lays it out: $t")
+        }
 
         // 3. The date follows the clock: its minute, its colour (light or dark over an app).
         val refresh = object : XC_MethodHook() {
@@ -307,6 +316,9 @@ internal object DualStatusBar {
         }
         clock.layoutParams = clockLp
         area.layoutParams = areaLp
+        // The pill: Nothing makes it as tall as this row, so with two rows it is placed on the
+        // first one, beside the clock (DualStatusBarPill), and put back with one.
+        DualStatusBarPill.arrange(start, clock, area, rows != null)
         // Notifications at the end: the area spans the whole bar's width (its containers
         // draw outside their bounds: clipChildren is off on all of them in Nothing's layout),
         // so its icons reach the bar's end, under the end side's icons, where the second row

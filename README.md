@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.71, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.72, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.71** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.72** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -119,11 +119,13 @@ in the last builds.
 - Games' cut-out icons as solid dot shapes; the lower half laid out like the XMB. *New*
 
 *Status bar, lock screen and system*
-- Dual status bar with its options and tighter rows; its date hides with the clock.
+- Dual status bar with its options and tighter rows; its date hides with the clock; Nothing's
+  pill (a timer, a recording, a call) beside the clock on the first row. *New*
 - OLED saver, also when a swipe brings the bar back over a full-screen app; its settings apply
   at once, without a restart of System UI (LSPosed 2 and Vector). *New*
 - Green quick settings and Amber dashboard tiles apply at once (LSPosed 2 and Vector); the tile
   editor's list stays under its label with them on. *New*
+- Quick settings editable in landscape, with Nothing's own editor. *New*
 - Full screen, its own page in Phone: picked apps hide the status bar; apps ticked in Camera
   area draw beside the camera, the others stay below it in portrait with the bar's icons faded
   around the camera, and apps and games that choose the camera's strip themselves are left as
@@ -155,6 +157,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.72 | The pill beside the clock on the dual status bar; quick settings editable in landscape | Not tested yet |
 | 0.70.71 | The tile editor's list stays under its label; Green quick settings and Amber dashboard tiles apply at once | Not tested yet |
 | 0.70.70 | Always keeps apps left out of Camera area below the camera; no turn to an old rotation after unlocking; the OLED saver's settings apply at once | Log of 20:26: the bar's icons kept faded each time Helium came to the front (10 times); every unlock check logged, rotation 0 told; two screen-on checks found no readings (EnforceDoze, see Pending). The look and G20 not yet reported |
 | 0.70.69 | Apps left out of Camera area keep their place under the bar in portrait | Reported (log of 17:12): with Always, apps left out of Camera area still drew beside the camera; the unlock turn came back (a second cause, fix in 0.70.70) |
@@ -288,18 +291,16 @@ every build* below; *Verified* means checked on the phone).
 - **New in 0.70.71, not yet tested on the phone: Green quick settings and Amber dashboard tiles
   apply at once** (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System
   UI is still needed. Needs: test G22.
-- **Reported (2026-11-29, CMF Phone 1): with Dual status bar on, the pill of a timer, a
-  recording or a call is too tall and pushes the second row down** (the same recording: the
-  pill from y 30 to 86, the date 7 px lower than without it, the clock gone while it shows).
-  Cause, read in the phone's System UI: Nothing's pill (ongoing_activity_chip) is as tall as the
-  side of the bar it sits in, and with the dual status bar that side holds both rows. Two ways
-  are shown as a mock-up: beside the clock, a little smaller, the rows as tight as now; or
-  beside the clock at Nothing's full size, the second row 7 px lower at all times. Waiting on
-  Dr.Essence's choice; then a fix and its test.
-- **Asked (2026-11-29): quick settings editable in landscape.** Nothing hides the edit button
-  outside portrait (QSFooterViewController.shouldHideEditButton, read in the phone's System
-  UI), so this is a new feature; it waits on Dr.Essence's decision whether it breaks the
-  feature freeze or goes to the Roadmap.
+- **Fix in 0.70.72, not yet confirmed (reported 2026-11-29, CMF Phone 1): with Dual status bar
+  on, the pill of a timer, a recording or a call was too tall and reached the second row**, the
+  clock vanished while it showed and the second row moved 7 px down (screen recording of 20:57).
+  Nothing makes the pill as tall as the row it sits in, and the dual status bar's row holds both
+  lines. The pill now sits beside the clock on the first row, a little smaller (Option 1 of the
+  mock-up, chosen by Dr.Essence). Needs: test G23.
+- **New in 0.70.72, not yet tested on the phone: quick settings editable in landscape** (asked by
+  Dr.Essence on 2026-11-29 as a fix for a gap in Nothing's own System UI). Nothing's editor is
+  unchanged; how roomy it is in landscape is logged at each opening. Needs: test G24, with a
+  screen recording of the editor in landscape.
 - **Fix in 0.70.68, not yet confirmed (reported 2026-11-29, CMF Phone 1): in 0.70.67 every
   full-screen app left out of Camera area closed as it opened** (Helium three times, IronFox
   once, log of 14:52): Android's window manager refuses the window setting 0.70.67 used
@@ -423,6 +424,44 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.72, the pill beside the clock on the dual status bar; quick settings editable in
+  landscape.** From Dr.Essence's recording of 20:57 (29 November, CMF Phone 1) and choices: the
+  mock-up's Option 1 for the pill, and editing in landscape as a fix for a gap in Nothing's own
+  System UI.
+  *The pill (test G23):* with Dual status bar on, the pill of a timer, a recording or a call was
+  too tall and reached the second row, the clock vanished while it showed, and the second row
+  moved 7 px down. Cause, read in the phone's System UI (tools/firmware-inspect.sh, runs 14 to
+  16): the pill's root is as tall as the row it sits in (StatusBar.Chip.RootView, layout_height
+  match_parent) and centres the pill in it; the dual status bar turns that row into a column of
+  two, so the root took both rows' height and left the clock none. Now, while the bar has two
+  rows, the pill's root gets the first row's height and is lifted onto it beside the clock,
+  taking no height of its own, so the clock and the second row stay where they are; the pill is
+  centred on the clock's digits and as tall as the mock-up (46 px on the CMF Phone 1 instead of
+  Nothing's 57): it ends a tenth of a text height under the clock's text, two tenths clear of
+  the second row's text. Its icon and timer keep Nothing's size, and the row is kept wide enough
+  for a tap on the pill to reach it. With one row everything is as Nothing lays it out. Nothing's
+  chip binder sets only the pill's paddings, never these sizes (run 16)
+  (systemui/DualStatusBarPill.kt, systemui/DualStatusBar.kt).
+  *Editing in landscape (test G24):* Nothing keeps its tile editor to portrait in two places,
+  read in the phone's System UI (runs 14 and 16): the footer hides the edit button outside
+  portrait (QSFooterViewController.shouldHideEditButton), and on every configuration change the
+  editor closes itself outside portrait (NTQSCustomizerController.hideIfNeeded). The button's
+  orientation clause is taken out (retail mode and editing still hide it), and the editor now
+  closes when the screen turns while it is open, either way, instead of for being in landscape:
+  in portrait nothing changes. The editor is Nothing's own, unchanged; its sheet of tiles to add
+  takes the room under the quick settings footer (adjustBottomSheetHeight). In Dr.Essence's
+  recording the footer's page dots sit about 640 px down the 1080 px landscape screen, so the
+  sheet should get somewhat less than the lower 440 px (an estimate: Nothing also subtracts two
+  margins of its own). Each opening in landscape logs the sheet's real height
+  (systemui/QsEditLandscape.kt).
+  **Checked:** builds with the real Xposed API (assembleRelease, lint included); the new hooks
+  read back from the APK (dexdump); the phone's own code for each step (System UI, runs 14 to
+  16); the pill's place worked through on paper against LinearLayout's own layout rules, with
+  measures taken from the recording and the DebuG26 screenshot (first row 110 px, second row from
+  70 px: the pill from 27 to 73 px, as in the mock-up). **Not
+  checked:** on the phone; how roomy Nothing's editor is in landscape (the first test's log and
+  recording show it). **To test:** G23, G24. **Way back:** 0.70.71, CI run 505; Backup → Export
+  first.
 - **0.70.71, the tile editor's list stays under its label; Green quick settings and Amber
   dashboard tiles apply at once.** From Dr.Essence's screen recording of 20:57 and LSPosed log
   of 20:58 (29 November, CMF Phone 1) and requests.
@@ -3379,6 +3418,12 @@ on the lock screen, SystemUI's own everywhere else.
   is on lights deep retro-display green where it was white, or, with **Amber dashboard
   tiles**, the warm amber of a retro car dashboard. The icons' own animations still play. Both
   apply at once, without a restart of System UI (LSPosed 2 and Vector).
+- **Quick settings editing in landscape**: Nothing shows the edit button and opens its tile
+  editor in portrait only; with the module both work in landscape too. The editor is Nothing's
+  own, and it closes when the screen turns while it is open.
+- **The pill on the dual status bar**: Nothing's pill for a timer, a recording or a call sits
+  beside the clock on the first row, centred on its digits, a little smaller than in Nothing's
+  one-row bar, so the second row keeps its place.
 
 - **Status bar.** The clock pressed against the screen's edge, investigated in 0.29.8–0.30.0,
   came from another LSPosed module (OLED burn-in protection shifting the status bar), not from
@@ -3855,7 +3900,7 @@ The module's code is grouped by where it runs:
 | --- | --- |
 | `xposed` | The entry points (`ModernEntry` for the modern Xposed API, named in `META-INF/xposed/java_init.list`; `LegacyEntry` for the old one, in `assets/xposed_init`) and what both call (`HookLoader`: which app gets which part), hook helpers (`Hooks`: installing a feature so its failure is its own, guarding code the apps call back into), the settings as hooked apps read them (`ConfigStore`) and Nothing's NDot font (`NdotFont`). |
 | `launcher` | Everything in Nothing Launcher: the Smart drawer's folders and covers, the folder menu, landscape, controllers, sounds, dot-matrix icons (`DotIcons`, `IconScreen`) and scrolling names. |
-| `systemui` | The status bar and quick settings: `Clock`, `Battery`, `GreenIcons`, `GreenTexts`, `QuickSettings`, `NetworkSpeed`, all in the lit look of `Led`; the second status bar row (`DualStatusBar.kt`) and the OLED saver (`StatusBarSaver.kt`), with their shared System UI crash-loop guard (`CrashGuard`). |
+| `systemui` | The status bar and quick settings: `Clock`, `Battery`, `GreenIcons`, `GreenTexts`, `QuickSettings`, `NetworkSpeed`, all in the lit look of `Led` (`Glow.kt`: where a glow may draw past its view); the second status bar row (`DualStatusBar.kt`, with Nothing's pill beside the clock: `DualStatusBarPill.kt`) and the OLED saver (`StatusBarSaver.kt`), with their shared System UI crash-loop guard (`CrashGuard`); quick settings editing in landscape (`QsEditLandscape.kt`). |
 | `perf` | CMF Phone 1 only: the device check and root helper (`Device`), the Ndot performance overlay (`OverlayService` reads, `PerfHud` draws) and the per-game 120 fps unlock (`GameUnlock`), the Game Bar's buttons (`GameBar`, in the Game Bar; `GameBarReceiver`, in the module app). |
 | `system` | The system font, set in the font map system_server gives every app (`SystemFonts`), the gaming launcher while a controller is connected (`ControllerHome`), Settings screens opened on a feature's behalf (`SystemShortcuts`) and a probe writing to the LSPosed log which window decides the screen's orientation each time it changes (`OrientationProbe`, `orientation: requested … by …`, naming the activity or window at the end of the chain). |
 | `widgets` | Nothing's widget apps in landscape. |

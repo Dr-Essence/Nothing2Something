@@ -59,6 +59,8 @@ public final class SystemUi {
         Hooks.install("green texts", () -> GreenTexts.install(store));
         installUnless(newTiles, "qsUiRefactor/qsNewTiles", "quick settings",
                 () -> QuickSettings.install(cl, store));
+        installUnless(newTiles, "qsUiRefactor/qsNewTiles", "quick settings editing in landscape",
+                () -> QsEditLandscape.install(cl));
         installUnless(scene || newBouncer, "sceneContainer/composeBouncer",
                 "lock screen rotation", () -> LockScreenTurn.install(cl, store));
         // Landscape fingerprint renames Nothing's dim layer, which is right only where the
