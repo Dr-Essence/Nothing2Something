@@ -63,6 +63,8 @@ public final class Launcher {
         LauncherSounds.install(cl, store);
         Hooks.install("reload receiver", () -> hookReloadReceiver(cl, store));
         Hooks.install("loader idle wait", () -> hookLoaderIdleWait(cl));
+        // A diagnostic, logged only with Diagnostic logging on (0.70.66, DebuG26's empty pages).
+        Hooks.install("widget list reload log", () -> WidgetRefreshProbe.install(cl, store));
     }
 
     /**

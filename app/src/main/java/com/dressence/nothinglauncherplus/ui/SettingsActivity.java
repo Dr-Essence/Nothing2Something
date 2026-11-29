@@ -1016,7 +1016,8 @@ public class SettingsActivity extends Activity {
         int fullScreen = config.fullScreenApps.size();
         ui.row("Apps", (fullScreen == 0 ? "No apps" : fullScreen == 1 ? "1 app"
                         : fullScreen + " apps")
-                        + " · also tick each app in the module's LSPosed scope, then reopen it",
+                        + " · LSPosed asks to add each new app to the module's scope: allow it,"
+                        + " then reopen the app (on older LSPosed, tick the app there)",
                 null, ui.chevron(), v -> AppPickerActivity.openFullScreen(this));
 
         ui.section("Quick settings");

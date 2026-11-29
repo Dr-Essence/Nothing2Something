@@ -70,13 +70,6 @@ final class Landscape {
         installOld("landscape layout", this::hookDeviceProfile);
         installOld("landscape smart drawer", this::hookSmartProfile);
         installOld("landscape icon fit", this::hookIconFit);
-        if (!profilesSplit()) LandscapeGrid.iconFit = profile -> {
-            try {
-                fitIcons(profile);
-            } catch (Throwable t) {
-                Hooks.log("landscape icon refit failed: " + t);
-            }
-        };
         installOld("landscape hotseat log", this::hookHotseatLog);
     }
 

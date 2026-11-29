@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.65, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.66, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.65** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.66** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -121,7 +121,8 @@ in the last builds.
 *Status bar, lock screen and system*
 - Dual status bar with its options and tighter rows; its date hides with the clock.
 - OLED saver, also when a swipe brings the bar back over a full-screen app.
-- Full-screen apps: picked apps hide the status bar and use its space. *New*
+- Full-screen apps: picked apps hide the status bar and use its space; on LSPosed 2 and
+  Vector, LSPosed asks to add each picked app to the module's scope. *New*
 - Lock screen in landscape, laid out in the frame it turns in; Check orientation on wake and
   unlock. *New*
 - The fingerprint on the turned lock screen on MediaTek phones only; on Snapdragon phones
@@ -147,6 +148,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Not tested yet |
 | 0.70.65 | A home screen turn no longer waits a second | Not tested yet |
 | 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Not tested yet |
 | 0.70.63 | The OLED saver's hidden bar no longer comes back for silent notification updates | Not tested yet |
@@ -275,19 +277,28 @@ every build* below; *Verified* means checked on the phone).
 - **Fix in 0.70.64, not yet confirmed: right after a turn, glass showed another part of the
   wallpaper** for 0.7 to 1.8 s (DebuG26: the picture made for the other way the screen was
   turned). Needs: test E10.
-- **Reported (DebuG26, CMF Phone 1): in landscape the home screen's icons are smaller, and no
-  item can be moved into the empty strips at both sides.** Cause: the landscape grid gives
-  every page portrait-size cells (9 × 4, 203 px) unless one page holds more than that; then
-  every page gets a row for each portrait column (9 × 5) with smaller cells (168 px), centred,
-  which leaves about 245 px empty at each side. Page 2 holds a 5 × 2 widget, five 2 × 2
-  widgets, a 3 × 2 clock and a shortcut: 37 cells against 36 (DebuG24, 8 November, still had
-  the 203 px cells). Proposed: the same 9 columns spread over the whole width (mock-up, not
-  yet agreed).
-- **Fix in 0.70.65, not yet confirmed: a home screen turn waited up to a second** (DebuG26).
-  The module's hold of the launcher's drawing during a turn (Clean rotation) waited for every
-  page, and Nothing's launcher fills the pages out of view only after the first frame, which
-  the hold stopped: 7 of the 9 turns logged waited out the 1 s limit. It now lets go once the
-  page in view is ready. Needs: test F14.
+- **Fix in 0.70.66, not yet confirmed: landscape icons and widgets smaller than in portrait**
+  (reported with screenshots of 4 and 29 November, CMF Phone 1). Cause: a rule added on 29
+  October gave every page smaller cells (168 px instead of the portrait 203 px) and refitted
+  every icon at each turn whenever one page held more than a landscape page at portrait size,
+  as page 2 does since November. Removed: landscape is as before that rule (every report from
+  2 to 8 November shows 9 × 4 cells of 203 px). On a page holding more than fits, what has no
+  room is shown over another item at the first cell, as before the rule; nothing is deleted.
+  Needs: test F15.
+- **Reported (DebuG26 and 2026-11-29, CMF Phone 1): home screen pages out of view empty for
+  a long time after a turn or a reboot.** Found: Nothing Launcher fills the pages out of view
+  on its model thread after each bind, and a new bind cancels that work. On 29 November that
+  thread reloaded every app's widget list every 5 s (19 times in two minutes), and the pages
+  were filled 6 times in four minutes against 47 cancels; pages 2 and 3 had no widgets from
+  10:40 to 10:42:31 (the recording shows page 2 empty at 0:06.6 to 0:08.4). On 8 November
+  (DebuG23) the reload ran twice in 26 minutes and the pages were filled 17 times. The module
+  never asks for that reload; what does is not in the log, so 0.70.66 logs it, with
+  Diagnostic logging on ("widget list reload … asked by …"). Needs: a debug report with
+  Diagnostic logging on, after a reboot, with a page seen empty (test F16).
+- **Taken back in 0.70.66: 0.70.65's earlier end of the turn hold.** It ended the hold once
+  the page in view was bound, on the idea that the hold stopped the launcher from filling the
+  other pages; DebuG24 (8 November, same Nothing OS build) shows the old hold ending with
+  every page filled after 511 to 824 ms. The hold is as in 0.70.64 again. Needs: test F14.
 - **Reported (2026-11-29, CMF Phone 1): with Glass settings screens on, the module's screens
   show their blur 1 to 2 s after they open; Recents is black at times.** Not in DebuG26
   (Recents was opened before its recording started). Needs: a screen recording of each; for
@@ -360,6 +371,36 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.66, landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for
+  empty pages.** From Dr.Essence's screenshots of 4 and 29 November, DebuG26 and the reports
+  of 2 to 8 November.
+  *Landscape size (test F15):* a rule added on 29 October gave every landscape page smaller
+  cells (168 px instead of the portrait 203 px on the CMF Phone 1) and refitted every icon at
+  each turn whenever one page held more than a landscape page at portrait size. It broke the
+  rule that landscape keeps the portrait size, was never asked for, and came into use once page
+  2 got more widgets than a landscape page holds. Removed, with the icon refit it used: the
+  grid is as before it (launcher/LandscapeGrid.java, launcher/Landscape.java). On a page that
+  holds more than fits, what has no room is shown over another item at the first cell, as
+  before the rule; nothing is deleted.
+  *The turn hold (test F14):* 0.70.65's earlier end of the hold is taken back. Its premise,
+  that the hold kept the launcher from filling the other pages, is contradicted by DebuG24 (8
+  November, same Nothing OS build): the old hold ended with every page filled after 511 to
+  824 ms. Mistake recorded: 0.70.65 was shipped without comparing against the older reports.
+  *Full-screen apps (test G11):* picking apps now asks LSPosed to add the ones not in the
+  module's scope yet (XposedService.requestScope, LSPosed 2 and Vector): LSPosed shows its own
+  notification, and nothing changes unless it is allowed. With the old Xposed API each app is
+  still ticked by hand (ui/ModuleService.kt, ui/AppPickerActivity.java).
+  *Empty pages (test F16):* Nothing Launcher fills the pages out of view on its model thread
+  after each bind, and a new bind cancels that work. In DebuG26 that thread reloaded every
+  app's widget list every 5 s; pages 2 and 3 got no widgets for two minutes. The module never
+  asks for that reload, and the log does not say what does: with Diagnostic logging on,
+  0.70.66 logs each reload and what asked for it (launcher/WidgetRefreshProbe.kt, a diagnostic
+  to remove once it has served). **Checked:** builds with the real Xposed API
+  (assembleRelease, lint included); the removed rule's code gone and the requestScope call
+  read back from the APK (dexdump); Nothing OS 4.1's binder, ModelCallbacks and the reload's
+  callers read with tools/firmware-inspect.sh. **Not checked:** on the phone. **To test:**
+  F14, F15, F16 and G11. **Way back:** 0.70.63, the CI build in use before this (Backup →
+  Export first, then install it over this one).
 - **0.70.65, a home screen turn no longer waits a second.** Found in Dr.Essence's DebuG26
   (0.70.63, CMF Phone 1). During a turn the module holds the launcher's drawing, so the turned
   screen appears finished rather than half-built (Clean rotation). It waited for every page to
@@ -2214,7 +2255,7 @@ working somewhere); the last update says which version it describes.
 <details open>
 <summary><b>Which phones and versions</b> · checked against every Nothing OS build, without a phone</summary>
 
-*As of 0.70.65.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
+*As of 0.70.66.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
 others, every build of every Nothing and CMF phone in
 [nothing_archive](https://github.com/spike0en/nothing_archive) (232 builds, 13 phones, Nothing OS
 1.5 to 5.0) was checked automatically: each build's Nothing Launcher, System UI, Settings and
@@ -2239,11 +2280,9 @@ SurfaceFlinger tells Qualcomm's composer which layer is the fingerprint's by the
 the name the module changed. On **Vector**, which can report an app as ready more than once,
 each app's hooks are installed once.
 
-**One launcher hook added since the last full check (0.70.65):** Launcher.onInitialBindComplete,
-which lets a home screen turn draw as soon as the page in view is ready. It is in the CMF Phone
-1's Nothing OS 4.1 launcher and in Android's own launcher since Android 12; the check on every
-build has not been rerun for it. Where it is missing, turns are simply not held, and Hook
-health lists *clean rotation hold*.
+**Full-screen apps on other frameworks (0.70.66):** on LSPosed 2 and Vector the module asks
+LSPosed to add each picked app to its scope (LSPosed's own notification); with the old Xposed
+API, each picked app is still ticked in LSPosed by hand.
 
 What this check cannot see: hooks found by their shape rather than their name (searched on the
 phone itself), and behaviour that changed under the same names. That is what testers find.

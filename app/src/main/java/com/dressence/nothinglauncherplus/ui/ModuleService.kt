@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.widget.Toast
 import com.dressence.nothinglauncherplus.Config
 import com.dressence.nothinglauncherplus.xposed.Hooks
 import io.github.libxposed.service.XposedService
@@ -43,6 +44,8 @@ object ModuleService {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "nlplus-module-service") }
     private val main = Handler(Looper.getMainLooper())
     private val changeListeners = CopyOnWriteArrayList<Runnable>()
+    /** Apps to ask the framework to add to the module's scope once its service connects. */
+    private val scopeWanted: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** True once the modern API's service is connected. */
     @JvmStatic
@@ -96,7 +99,72 @@ object ModuleService {
         if (copy(bound, HashMap(local.all))) {
             OldSettings.removeOldFiles(context)
         }
+        askForScope(bound) // Apps picked before the service connected.
         main.post { changeListeners.forEach(Runnable::run) }
+    }
+
+    /**
+     * Asks the framework to add [packages] to the module's scope (0.70.66, Full-screen apps):
+     * the part of a feature that runs inside an app loads only in apps in the scope, and until
+     * now each picked app had to be ticked in LSPosed by hand.
+     *
+     * Only the modern API offers this (XposedService.requestScope, LSPosed 2 and Vector): the
+     * framework asks the user itself, with its own notification, and nothing changes unless
+     * they allow it. Apps already in the scope are not asked for again. On the old API there is
+     * no service, and the app is ticked in LSPosed by hand, as before. Checked first in
+     * 0.58.0, when the module had only the old API, and left out for that reason.
+     */
+    @JvmStatic
+    fun requestScope(packages: Collection<String>) {
+        if (packages.isEmpty()) {
+            return
+        }
+        scopeWanted.addAll(packages)
+        val bound = service ?: return // Asked as soon as the service connects (onConnected).
+        worker.execute { askForScope(bound) }
+    }
+
+    /** On the worker: asks for the wanted apps that are not in the scope yet. */
+    private fun askForScope(bound: XposedService) {
+        val wanted = scopeWanted.toList()
+        if (wanted.isEmpty()) {
+            return
+        }
+        try {
+            val missing = wanted - bound.scope.toSet()
+            scopeWanted.removeAll(wanted.toSet())
+            if (missing.isEmpty()) {
+                return
+            }
+            bound.requestScope(missing, object : XposedService.OnScopeEventListener {
+                override fun onScopeRequestApproved(approved: List<String>) {
+                    tell("Added to the module's scope: reopen ${names(approved)} to use it")
+                }
+
+                override fun onScopeRequestFailed(message: String) {
+                    tell("Not added to the module's scope ($message): tick it in LSPosed")
+                }
+            })
+        } catch (t: Throwable) {
+            Hooks.log("scope request failed: $t")
+        }
+    }
+
+    /** The apps' names for a short message, or their packages if a name cannot be read. */
+    private fun names(packages: List<String>): String {
+        val pm = appContext?.packageManager ?: return packages.joinToString()
+        return packages.joinToString { pkg ->
+            try {
+                pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            } catch (e: Exception) {
+                pkg
+            }
+        }
+    }
+
+    private fun tell(message: String) {
+        val context = appContext ?: return
+        main.post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
     }
 
     /**

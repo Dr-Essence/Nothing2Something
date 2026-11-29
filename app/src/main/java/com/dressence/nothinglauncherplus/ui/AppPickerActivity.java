@@ -276,10 +276,15 @@ public class AppPickerActivity extends Activity {
                 listedPackages.add(packageOf(app.component));
             }
             config.fullScreenApps.removeIf(listedPackages::contains);
+            java.util.Set<String> picked = new java.util.LinkedHashSet<>();
             for (String component : chosen) {
-                config.fullScreenApps.add(packageOf(component));
+                picked.add(packageOf(component));
             }
+            config.fullScreenApps.addAll(picked);
             store.save(this);
+            // Full screen works inside each app, so each needs the module's LSPosed scope:
+            // LSPosed 2 and Vector ask the user to add the ones not in it yet (0.70.66).
+            ModuleService.requestScope(picked);
             finish();
             return;
         }

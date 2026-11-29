@@ -81,7 +81,7 @@ final class LandscapeGrid {
     private static final int CELL_LAYOUT_WORKSPACE = 0;
     /** Fewest rows a landscape page has, however low the screen. */
     private static final int MIN_ROWS = 2;
-    /** The longest a rotation may hold the launcher's drawing while the page in view is rebuilt. */
+    /** The longest a rotation may hold the launcher's drawing while its pages are rebuilt. */
     private static final long HOLD_DRAW_MS = 1000;
     /** How Launcher.bindInflatedItems words the delete of an item bound onto a taken cell. */
     private static final String COLLISION_DELETE = "Collision while binding";
@@ -145,18 +145,6 @@ final class LandscapeGrid {
      * a grid or label change), and a new view's first place is not an edit.
      */
     private final Map<View, int[]> placed = new java.util.WeakHashMap<>();
-    /**
-     * Set while a landscape page holds more than the portrait-size grid does (a page full of
-     * apps: 45 cells on a 5 x 9 grid against 36 on 9 x 4): the grid then has a row for every
-     * portrait column, with smaller cells, so every item has a cell of its own. Decided from
-     * the launcher's items as the landscape pages are built, and by the arrangement if a page
-     * still does not fit; back to portrait-size cells on the next turn when none is crowded.
-     * Main thread writes.
-     */
-    private static volatile boolean crowded;
-    /** Fits a landscape profile's icons to the grid in use (Landscape). */
-    /** Set by Landscape when its icon fit is installed; null on Nothing OS 5 (left out there). */
-    static java.util.function.Consumer<Object> iconFit;
 
     /** Landscape places of items moved or resized in landscape; made with the launcher. */
     private LandscapeMemory memory;
@@ -168,13 +156,13 @@ final class LandscapeGrid {
     private View heldRoot;
     private ViewTreeObserver.OnPreDrawListener heldDraw;
     /**
-     * The hold's time limit ran out before the page in view was bound: the half-built page
-     * shows. Logged with how long it waited, to tell this apart from a hold that never started.
+     * The hold's time limit ran out before the pages were filled: the half-built pages show.
+     * Logged with how long it waited, to tell this apart from a hold that never started.
      */
     private final Runnable releaseLater = Hooks.guard("rotation release", () -> {
         if (heldDraw != null) {
             Hooks.log("rotation hold: let go after " + HOLD_DRAW_MS
-                    + " ms, the page in view was not bound yet");
+                    + " ms, the pages were not filled yet");
         }
         releaseDrawing();
     });
@@ -234,17 +222,20 @@ final class LandscapeGrid {
     // State
     // ---------------------------------------------------------------------------------------
 
-    /** The projection of {@code deviceProfile}, or null when it is not phone landscape. */
-    private static Grid gridFor(Object deviceProfile) {
-        return gridFor(deviceProfile, crowded);
-    }
-
     /**
-     * The projection of {@code deviceProfile}; {@code everyColumn} gives the page a row for
-     * every portrait column, the cells as much smaller as that needs (for a page that holds
-     * more than the portrait-size grid, see crowded).
+     * The projection of {@code deviceProfile}, or null when it is not phone landscape. Cells
+     * are always the portrait size (smaller only if the portrait rows do not fit across), so
+     * icons and widgets are as large as in portrait.
+     *
+     * <p>Mistake recorded (0.70.66, Dr.Essence's screenshots of 4 and 29 November): from 29
+     * October a page holding more than one landscape page at portrait size switched every page
+     * to a row for each portrait column, with cells of 168 px instead of 203 px, and refitted
+     * every icon at each turn. That broke the rule that landscape keeps the portrait size, and
+     * was never asked for; it came into use once page 2 got more widgets than a landscape page
+     * holds (every report from 2 to 8 November shows 9 x 4 cells of 203 px). Removed: the grid
+     * is as it was before it.
      */
-    private static Grid gridFor(Object deviceProfile, boolean everyColumn) {
+    private static Grid gridFor(Object deviceProfile) {
         if (deviceProfile == null || !Landscape.isPhoneLandscape(deviceProfile)) {
             return null;
         }
@@ -275,8 +266,8 @@ final class LandscapeGrid {
         // nearest free room (place). Centred in what is left (hookPagePadding).
         float scale = Math.min(1f, width / (float) (across * (p.y + pb.y) - pb.y));
         int down = Math.min(columns, (int) ((height + pb.x * scale) / ((p.x + pb.x) * scale)));
-        if (down < MIN_ROWS || (everyColumn && down < columns)) {
-            down = everyColumn ? columns : Math.min(columns, MIN_ROWS);
+        if (down < MIN_ROWS) {
+            down = Math.min(columns, MIN_ROWS);
             scale = Math.min(scale, height / (float) (down * (p.x + pb.x) - pb.x));
         }
         Point border = new Point((int) (pb.y * scale), (int) (pb.x * scale));
@@ -649,59 +640,38 @@ final class LandscapeGrid {
      * A rotation relays the launcher out and rebinds its pages, and the pages are filled a
      * moment later: the first frames on the turned screen showed the old pages stretched to it,
      * then empty pages, then the items. While Android turns the screen it keeps showing the
-     * last frame until the app draws, so drawing is held from the rebind until the page in
-     * view is filled and arranged, for a second at most: the turn goes straight to the
-     * finished page. The pages out of view are filled after that first frame, the way the
-     * launcher fills them.
+     * last frame until the app draws, so drawing is held from the rebind until the pages are
+     * filled and arranged (as the launcher itself does at startup), for a second at most: the
+     * turn goes straight to the finished screen.
      *
-     * <p>Mistake recorded (0.70.65, DebuG26): the hold waited for every page
-     * (finishBindingItems). Nothing OS 4.1's launcher binds the page in view, then
-     * onInitialBindComplete hands the other pages and finishBindingItems to a
-     * ViewOnDrawExecutor, which runs them only once the workspace has drawn
-     * (ModelCallbacks.onInitialBindComplete, ViewOnDrawExecutor.onDraw and run, read with
-     * tools/firmware-inspect.sh in Tetris_B4.1-260928-1140). The hold stopped that very draw,
-     * so in 7 of the 9 turns logged it waited out its 1 s (10:40:21.835 the launcher's draw
-     * cancelled, 22.763 let go, the window manager waiting 1186 ms for the launcher), and the
-     * other pages were filled after it all the same. It now lets go once the page in view is
-     * bound: onInitialBindComplete.
+     * <p>Mistake recorded (0.70.65, taken back in 0.70.66): the hold was made to end when the
+     * page in view was bound (Launcher.onInitialBindComplete), on the idea that the launcher
+     * fills the other pages only after a first frame, which the hold stopped. The reports of
+     * 8 November contradict it: on the same Nothing OS build the hold ended with every page
+     * filled after 511 to 824 ms in 5 of 6 turns. The hold ends at finishBindingItems again.
      */
     private void hookRebindHold() {
-        // The release first: without it a hold would only end at its time limit.
-        boolean releases = !XposedBridge.hookAllMethods(launcherClass, "onInitialBindComplete",
-                new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) {
-                        // Posted after the arrangement of the page in view, which its binds
-                        // posted before this (hookArrange): the page draws arranged.
-                        main.post(Hooks.guard("rotation release", () -> {
-                            long waited = android.os.SystemClock.uptimeMillis() - heldSince;
-                            if (heldDraw != null && waited > HOLD_DRAW_MS / 2) {
-                                Hooks.log("rotation hold: the page in view was ready after "
-                                        + waited + " ms");
-                            }
-                            releaseDrawing();
-                        }));
-                    }
-                }).isEmpty();
-        if (!releases) {
-            Hooks.skipped("clean rotation hold", "Launcher.onInitialBindComplete not found,"
-                    + " so turns are not held");
-        }
         XposedHelpers.findAndHookMethod(launcherClass, "rebindCallbacks", new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
                 if (current() == null) {
                     restorePortrait();
-                    setCrowded(false);
-                } else if (!crowded) {
-                    Object profile = XposedHelpers.callMethod(param.thisObject,
-                            "getDeviceProfile");
-                    setCrowded(modelCrowded(gridFor(profile, false)));
                 }
                 placed.clear(); // New pages: their first places are not edits.
-                if (releases) {
-                    holdDrawing((Activity) param.thisObject);
-                }
+                holdDrawing((Activity) param.thisObject);
+            }
+        });
+        XposedBridge.hookAllMethods(launcherClass, "finishBindingItems", new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                // After the arrangement, which finishBindingItems also posts.
+                main.post(Hooks.guard("rotation release", () -> {
+                    long waited = android.os.SystemClock.uptimeMillis() - heldSince;
+                    if (heldDraw != null && waited > HOLD_DRAW_MS / 2) {
+                        Hooks.log("rotation hold: pages filled after " + waited + " ms");
+                    }
+                    releaseDrawing();
+                }));
             }
         });
     }
@@ -924,14 +894,9 @@ final class LandscapeGrid {
             }
         }
         boolean changed = false;
-        boolean full = false;
         for (int i = 0; i < views.size(); i++) {
             if (places[i] == null) {
                 places[i] = place(taken, portraitCells(views.get(i).getTag()), grid);
-            }
-            if (places[i] == null) {
-                full = true;
-                places[i] = new int[] {0, 0, 1, 1}; // Shown over another item, not lost.
             }
             placed.put(views.get(i), places[i]);
             Object lp = views.get(i).getLayoutParams();
@@ -939,15 +904,6 @@ final class LandscapeGrid {
                     || (Integer) XposedHelpers.callMethod(lp, "getCellY") != places[i][1]
                     || XposedHelpers.getIntField(lp, "cellHSpan") != places[i][2]
                     || XposedHelpers.getIntField(lp, "cellVSpan") != places[i][3];
-        }
-        if (full && !crowded) {
-            // More than the page holds at portrait size: smaller cells, pages built again.
-            setCrowded(true);
-            Object launcher = createdLauncher();
-            if (launcher != null) {
-                main.post(Hooks.guard("crowded landscape page",
-                        () -> XposedHelpers.callMethod(launcher, "rebindCallbacks")));
-            }
         }
         if (!changed) {
             return;
@@ -995,79 +951,6 @@ final class LandscapeGrid {
         };
     }
 
-    /** True if one page's {@code items} all get a cell of their own on {@code grid}. */
-    private boolean fits(List<Object> items, Grid grid) {
-        items.sort(order(grid));
-        boolean[][] taken = new boolean[grid.landscapeColumns()][grid.landscapeRows()];
-        List<Object> rest = new ArrayList<>();
-        for (Object item : items) {
-            int[] saved = saved(grid, item, XposedHelpers.getIntField(item, "screenId"));
-            if (saved != null && isVacant(taken, saved[0], saved[1], saved[2], saved[3])) {
-                mark(taken, saved[0], saved[1], saved[2], saved[3]);
-            } else {
-                rest.add(item);
-            }
-        }
-        for (Object item : rest) {
-            if (place(taken, portraitCells(item), grid) == null) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** True if some home page of the launcher's items holds more than {@code grid} does. */
-    private boolean modelCrowded(Grid grid) {
-        Object model = bgDataModel;
-        if (model == null || grid == null || grid.cell == null) {
-            return false;
-        }
-        Map<Integer, List<Object>> pages = new java.util.HashMap<>();
-        synchronized (model) {
-            for (Object item : (Iterable<?>) XposedHelpers.getObjectField(model, "itemsIdMap")) {
-                if (onDesktop(item)) {
-                    pages.computeIfAbsent(XposedHelpers.getIntField(item, "screenId"),
-                            k -> new ArrayList<>()).add(item);
-                }
-            }
-        }
-        for (List<Object> items : pages.values()) {
-            if (!fits(items, grid)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Switches between portrait-size and every-column cells, icons refitted to match. */
-    private void setCrowded(boolean value) {
-        if (crowded == value) {
-            return;
-        }
-        crowded = value;
-        Object launcher = createdLauncher();
-        if (launcher == null || iconFit == null) {
-            return;
-        }
-        Object profile = XposedHelpers.callMethod(launcher, "getDeviceProfile");
-        List<?> all = (List<?>) XposedHelpers.getObjectField(
-                XposedHelpers.getObjectField(profile, "inv"), "recentActivitySupportedProfiles");
-        boolean own = false;
-        for (Object p : all) {
-            if (Landscape.isPhoneLandscape(p)) {
-                iconFit.accept(p);
-                own |= p == profile;
-            }
-        }
-        if (!own && Landscape.isPhoneLandscape(profile)) {
-            iconFit.accept(profile);
-        }
-        if (value) {
-            Hooks.log("landscape grid: a page holds more than portrait-size cells allow;"
-                    + " a row for every portrait column");
-        }
-    }
-
     /**
      * Where an item of portrait cells {@code c} goes on the landscape page, marked as taken:
      * cell x, y and the spans it is shown at.
@@ -1112,7 +995,7 @@ final class LandscapeGrid {
                 }
             }
         }
-        return null; // A full page.
+        return new int[] {0, 0, 1, 1}; // A full page: shown over another item, not lost.
     }
 
     // ---------------------------------------------------------------------------------------
