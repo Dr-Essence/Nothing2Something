@@ -169,3 +169,15 @@ Actions); after it, the weekly tester build is published as a Pre-release with c
 (alpha, what is experimental, what is known broken), and one announcement may follow in Nothing
 community spaces. Testers are not turned away meanwhile: the README's Testing section and the
 CI builds stay available to them.
+
+# Reminders for Dr.Essence (raise each one when its moment comes)
+
+- **Message the Phone (2) tester (asked 2026-11-28).** Once the two bugs reported on
+  2026-11-28 are fixed (the PIN screen ignoring touches after a power-button wake, test F12;
+  unlocking turning the screen to landscape and back, test F13), remind Dr.Essence to send the
+  tester one message: the CI build to install (Backup → Export first) and the tests to run.
+  F11 (fingerprint in portrait, then turned, with Lock screen rotation (test) on), H7 (one
+  memory text in Recents), M4 (Hook health on Vector after a reboot), G10 (OLED saver with his
+  standby clock app), and F12 / F13 if he uses those settings; plus the two open questions:
+  whether he tried Glass drawer background and how the drawer looked, and the number that
+  `logcat -d | wc -l` prints in a root shell (a count only).
