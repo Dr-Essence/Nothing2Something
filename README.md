@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.69, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.70, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.69** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.70** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -120,15 +120,16 @@ in the last builds.
 
 *Status bar, lock screen and system*
 - Dual status bar with its options and tighter rows; its date hides with the clock.
-- OLED saver, also when a swipe brings the bar back over a full-screen app.
+- OLED saver, also when a swipe brings the bar back over a full-screen app; its settings apply
+  at once, without a restart of System UI (LSPosed 2 and Vector). *New*
 - Full screen, its own page in Phone: picked apps hide the status bar; apps ticked in Camera
-  area draw beside the camera, the others stay below it (with Always, apps built for Android
-  15 or newer not yet), and apps and games that choose the camera's strip themselves are left
-  as they are; on LSPosed 2 and Vector an app added joins the module's scope (LSPosed asks) and
+  area draw beside the camera, the others stay below it in portrait with the bar's icons faded
+  around the camera, and apps and games that choose the camera's strip themselves are left as
+  they are; on LSPosed 2 and Vector an app added joins the module's scope (LSPosed asks) and
   starts again in the background, an app taken off leaves it, and a change reaches an open
   app at once. *New*
 - Lock screen in landscape, laid out in the frame it turns in; Check orientation on wake and
-  unlock. *New*
+  unlock, which never leaves the screen an old rotation. *New*
 - The fingerprint on the turned lock screen on MediaTek phones only; on Snapdragon phones
   Nothing's own fingerprint layers are left as they are. *New*
 - HeliBoard across the whole width in landscape, beside the camera too (verified). *New*
@@ -152,12 +153,13 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
-| 0.70.69 | Apps left out of Camera area keep their place under the bar in portrait | Not tested yet |
+| 0.70.70 | Always keeps apps left out of Camera area below the camera; no turn to an old rotation after unlocking; the OLED saver's settings apply at once | Not tested yet |
+| 0.70.69 | Apps left out of Camera area keep their place under the bar in portrait | Reported (log of 17:12): with Always, apps left out of Camera area still drew beside the camera; the unlock turn came back (a second cause, fix in 0.70.70) |
 | 0.70.68 | Full-screen apps no longer close; the saver's Never keeps their bar | Not tested yet |
 | 0.70.67 | Full screen gets its own page and a Camera area per app; apps join and leave the scope by themselves, without a force stop | **Known problem:** full-screen apps left out of Camera area close as they open (Helium, IronFox). Workaround: tick them in Camera area, or 0.70.66. An app added was restarted with the module (log) |
 | 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Landscape size: fixed (confirmed on the phone and in the log). Turns: fine from a minute after a reboot; the first three after it still waited 1 s (log of 13:35). Helium and IronFox in the module's scope, their full-screen part running (log) |
 | 0.70.65 | A home screen turn no longer waits a second | Not tested yet |
-| 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Glass after a turn: fixed (confirmed on the phone); the unlock turn not yet confirmed |
+| 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Glass after a turn: fixed (confirmed on the phone); the unlock turn seen again on 0.70.69, a second cause (0.70.70) |
 | 0.70.63 | The OLED saver's hidden bar no longer comes back for silent notification updates | Not tested yet |
 | 0.70.62 | Vector: each app's hooks installed once; the landscape fingerprint left out on Snapdragon | Not tested yet |
 | 0.70.61 | Two Nothing OS 5 names found; the rest mapped | Not tested yet |
@@ -284,23 +286,29 @@ every build* below; *Verified* means checked on the phone).
 - **Fix in 0.70.68, not yet confirmed (reported 2026-11-29, CMF Phone 1): with Full screen set
   to While the OLED saver hides the bar and Hide the status bar set to Never, full-screen apps
   kept their status bar hidden** until they were closed (log of 14:57). Needs: test G16.
-- **Fix in 0.70.69 for the saver's mode, not yet confirmed (reported 2026-11-29, CMF Phone 1):
-  full-screen apps built for Android 15 or newer were drawn beside the camera even when left
-  out of Camera area** (Helium, log of 15:29). In portrait such an app now keeps its place
-  under the bar while the saver's fade hides the bar. Needs: tests G12, G17 and G18. **Still
-  open with Always:** there the bar is hidden by the app and Android draws the app beside the
-  camera. Telling the app the camera's strip is taken was checked and left out (it would
-  change the keyboard's room, see 0.70.69's notes). Next: System UI keeps the bar's icons faded
-  while such an app is open in portrait.
+- **Fix in 0.70.69 (saver's mode) and 0.70.70 (Always), not yet confirmed (reported
+  2026-11-29, CMF Phone 1): full-screen apps built for Android 15 or newer were drawn beside
+  the camera even when left out of Camera area** (Helium, logs of 15:29 and, with Always and
+  Hide the status bar set to Never, 17:12). In portrait such an app now keeps its place under
+  the bar in both modes; System UI fades the bar's icons, with Always the whole time the app is
+  open. Needs: tests G12, G17, G18 and G19.
 - **Fix in 0.70.67, not yet confirmed (reported 2026-11-29, CMF Phone 1): an app taken off
   Full-screen apps had to be unticked in LSPosed by hand; an app added had to be force stopped
   before it went full screen.** Seen in the log of 14:52: an app added was started again with
   the module ("scope restart: starts again"). Needs: tests G13 to G15.
-- **Fix in 0.70.64, not yet confirmed: with Check orientation on wake and unlock on, almost
-  every unlock turned the screen to landscape and back** (reported 2026-11-28, CMF Phone 1).
-  Cause, from DebuG26: the unlock check took a phone held upright but leaning back 66° to 67°
-  (as when looking down at it) for one lying flat, so the rotation kept from before the screen
-  went off stayed until the sensor's next report. Needs: test F13.
+- **Fix in 0.70.64 and 0.70.70, not yet confirmed: with Check orientation on wake and unlock
+  on, unlocking turned the screen to landscape and back** (reported 2026-11-28 and, on 0.70.69,
+  2026-11-29, CMF Phone 1). First cause, from DebuG26 (fix in 0.70.64): the unlock check took a
+  phone held upright but leaning back 66° to 67° for one lying flat. Second cause, from the log
+  of 17:12 (fix in 0.70.70): another app switches auto-rotate on for a moment (the module never
+  writes that setting), and Android turned the screen to the rotation sensor's reading from
+  minutes before, which the module had kept and the unlock check had not replaced (it gave up
+  without a line in the log). The check now reads on its own thread, judges stillness by
+  Android's own limits, clears an old reading it cannot replace and logs every outcome. Which
+  app switches auto-rotate is not known yet. Needs: tests F13 and F17.
+- **New in 0.70.70, not yet tested on the phone: the OLED saver's settings apply at once**
+  (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System UI is still
+  needed. Needs: test G20.
 - **Reported (DebuG26 and 2026-11-29, CMF Phone 1): home screen pages out of view empty for
   a long time after a turn or a reboot.** Found: Nothing Launcher fills the pages out of view
   on its model thread after each bind, and a new bind cancels that work. On 29 November that
@@ -384,6 +392,60 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.70, Always keeps apps left out of Camera area below the camera; no turn to an old
+  rotation after unlocking; the OLED saver's settings apply at once.** From Dr.Essence's LSPosed
+  log of 17:12 (29 November, CMF Phone 1) and requests.
+  *Always and Camera area (tests G12, G19):* on 0.70.69, with Full screen set to Always and Hide
+  the status bar set to Never, apps left out of Camera area still drew beside the camera
+  (Helium). Always now does in portrait what the saver's mode does since 0.70.69: an app left
+  out of Camera area that leaves the camera to Android keeps its place under the bar, and System
+  UI keeps the bar's icons faded the whole time that app is open, whatever the saver's settings.
+  Its own colour shows around the camera; a tap on the bar shows the icons for 10 s; the shade,
+  the lock screen and other apps show the bar as usual. System UI learns which app controls the
+  bar from the window manager's own calls (CommandQueue.onSystemBarAttributesChanged, its
+  packageName, read in the phone's System UI). In landscape the app takes the bar's space as
+  before (systemui/StatusBarSaver.kt, systemui/FullScreenApps.kt).
+  *Every case:*
+  | App | Camera area | Portrait | Landscape |
+  |---|---|---|---|
+  | Leaves the camera to Android | ticked | beside the camera | beside the camera |
+  | Leaves it to Android, saver's mode | not ticked | keeps its place, the saver fades the bar's icons | takes the bar's space |
+  | Leaves it to Android, Always | not ticked | keeps its place, the bar's icons faded while it is open | takes the bar's space |
+  | Chooses the camera's strip itself (a game) | either | as it chose | as it chose |
+  *The unlock turn (tests F13, F17):* the log read line by line. Three times (16:56:33, 17:05:29
+  and 17:07:19) the screen turned to landscape and back with the phone upright. Each time
+  auto-rotate was on for a moment only: the module's log shows "user rotation mode 0" between
+  two "1"s, the last time for 4 ms. The module never writes that setting (checked in its code),
+  so another app switches it; which one is not known yet. Android then turned the screen to the
+  rotation sensor's last reading, which was minutes old (16:55:49, 17:02:20 and 17:06:33, the
+  phone on its side), for two reasons: the module keeps that reading when the sensor starts
+  again (RotationSensor), and the unlock check, which should replace it, gave up without a line
+  in the log on the unlocks at 17:05:27 and 17:07:17. Now: the check reads on a thread of its
+  own instead of the window manager's busy android.ui, and waits up to 1 s instead of 400 ms; it
+  watches the phone for 300 ms and counts it as held still only if gravity's direction stays
+  within 10° of its average and its size within Android's own limits (AccelSensorJudge, read in
+  the phone's services.jar: a tilt change of 20° within 300 ms is a swing; gravity 9.81 ± 4
+  m/s²), where three readings 40 ms apart had taken a phone being picked up for one on its side
+  (16:50:16); when it cannot tell, it clears the old reading the way Android does each time it
+  starts the sensor (resetLocked(true)), so the screen stays as it is until the sensor reports;
+  a report the sensor makes while the check watches is kept; every outcome is logged. With the
+  check on, Android's own start of the sensor stands (it forgets the old reading); RotationSensor
+  keeps it only with the check off. Mistake recorded (since the rotation-after-waking fix,
+  DebuG7): RotationSensor's comment said a turn while the sensor was off still reports as a
+  change; the log shows it does not (system/WakeOrientation.kt, system/RotationSensor.java).
+  *The OLED saver's settings at once (test G20):* Move the status bar, How far it moves and Hide
+  the status bar apply without a restart of System UI on LSPosed 2 and Vector: each save reaches
+  System UI (the framework's push, as for Full screen since 0.70.67) and the saver reads its
+  settings again. Its hooks are now installed whether or not it is on when System UI starts.
+  The old Xposed API sends nothing, so there a restart is still needed. The rows say "applies
+  at once" (systemui/StatusBarSaver.kt, ui/SettingsActivity.java).
+  **Checked:** builds with the real Xposed API (assembleRelease, lint included); the new hooks
+  and calls read back from the APK (dexdump); the phone's own code for each step: CommandQueue's
+  signature (System UI), WindowOrientationListener.enable, getProposedRotation and resetLocked,
+  DisplayRotation.needSensorRunning (services.jar, tools/firmware-inspect.sh run 13), the
+  stillness limits (DebuG26's services.jar). **Not checked:** on the phone; which app switches
+  auto-rotate on for a moment. **To test:** F13, F17, G12, G19 and G20. **Way back:** 0.70.69,
+  CI run 496; Backup → Export first.
 - **0.70.69, apps left out of Camera area keep their place under the bar in portrait.** From
   Dr.Essence's log of 15:29 (29 November, CMF Phone 1: Helium, not in Camera area, drawn beside
   the camera once its bar was hidden) and Dr.Essence's rules for Full screen: Always means the
@@ -2353,7 +2415,7 @@ working somewhere); the last update says which version it describes.
 <details open>
 <summary><b>Which phones and versions</b> · checked against every Nothing OS build, without a phone</summary>
 
-*As of 0.70.67.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
+*As of 0.70.70.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
 others, every build of every Nothing and CMF phone in
 [nothing_archive](https://github.com/spike0en/nothing_archive) (232 builds, 13 phones, Nothing OS
 1.5 to 5.0) was checked automatically: each build's Nothing Launcher, System UI, Settings and
@@ -2384,6 +2446,11 @@ off the list out of it again, and a settings change reaches an open app at once;
 Xposed API, each app is still ticked and unticked in LSPosed by hand, and a change applies when
 the app next comes to the front. Camera area works the same on every phone with a camera in
 the screen: it uses only Android's own window settings.
+
+**New hooks in 0.70.70:** System UI's `CommandQueue.onSystemBarAttributesChanged` (Full screen's
+Always) and the window manager's `OrientationSensorJudge.onSensorChanged` (Check orientation on
+wake and unlock, which acts only on MediaTek's rotation sensor), both Android's own; the check
+on every build has not been run with them yet.
 
 What this check cannot see: hooks found by their shape rather than their name (searched on the
 phone itself), and behaviour that changed under the same names. That is what testers find.

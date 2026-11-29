@@ -18,7 +18,17 @@ import de.robv.android.xposed.XposedHelpers;
  * the sensor; held as it was, the phone gives no change to report, and the screen kept its old
  * rotation until it was turned (DebuG7: 3 s after a wake, sensor on, proposed rotation -1). For
  * a sensor that reports only changes, it starts again keeping what it knew, as Android's own
- * {@code enable(false)} does; a turn while it was off still reports as a change.
+ * {@code enable(false)} does. With "Check orientation on wake and unlock" on, Android's own start
+ * stands: it forgets the old reading, and the check tells it how the phone is held now
+ * (WakeOrientation).
+ *
+ * <p>Mistake recorded (0.70.70, Dr.Essence's log of 17:12 on 29 November): the comment here
+ * said a turn while the sensor was off still reports as a change. It does not: the sensor's last
+ * report before the screen went off at 17:06:33 was 1 (on its side), and it reported nothing
+ * more until 17:07:52, through a wake and an unlock with the phone in the hand. That reading
+ * stayed, and when an app switched auto-rotate on for a moment (16:56:33, 17:05:29, 17:07:19;
+ * the module never writes that setting), Android turned the screen to it and back, the phone
+ * upright. Kept now only while the check is off.
  *
  * <p>Always-on display: the window manager keeps the sensor on only while the phone is awake,
  * or while dreaming if {@code shouldStayEnabledWhileDreaming()} says so, which Android answers
@@ -51,6 +61,9 @@ public final class RotationSensor {
                     // DisplayRotation only posts the switch to android.ui.)
                     if (!(store.get().lockRotation || store.get().allowRotation)) {
                         return;
+                    }
+                    if (store.get().wakeOrientation) {
+                        return; // Android forgets the old reading; the check gives today's.
                     }
                     Sensor sensor = (Sensor) XposedHelpers.getObjectField(param.thisObject,
                             "mSensor");

@@ -49,12 +49,11 @@ import java.util.WeakHashMap
  * - **Beside the camera** (the app is in Camera area): a window left at the default mode asks
  *   for SHORT_EDGES, Android's mode for drawing beside a camera on the short edges; an app
  *   that chose a mode itself, or an app built for Android 15+, already draws there.
- * - **Not in Camera area**: the window keeps its own mode. In the saver's mode an app that
- *   leaves the camera to Android does not take the bar's space while the camera is in the
- *   bar's edge (portrait): the saver's fade hides the bar and the app keeps its place, its own
- *   colour around the camera ([keepsPlace], 0.70.69). In landscape it takes the space (no camera
- *   at the top). With Always, an app at the default mode stays below the camera and the strip is
- *   black, as Android does it; an app built for Android 15+ is still drawn beside it there.
+ * - **Not in Camera area**: the window keeps its own mode. An app that leaves the camera to
+ *   Android does not take the bar's space while the camera is in the bar's edge (portrait):
+ *   System UI fades the bar's icons and the app keeps its place, its own colour around the
+ *   camera ([keepsPlace]; in the saver's mode on the saver's timing, 0.70.69; with Always the
+ *   whole time the app is open, 0.70.70). In landscape it takes the space (no camera at the top).
  * - **An app's own choice** (SHORT_EDGES or ALWAYS, a game): never changed.
  * Both are put back as they were when the bar comes back.
  *
@@ -66,6 +65,9 @@ import java.util.WeakHashMap
  *   read (framework.jar); the window manager's own check (services.jar, above) refuses it, and
  *   every full-screen app left out of Camera area closed as it opened (Helium and IronFox,
  *   Dr.Essence's log of 14:52). Taken out in 0.70.68.
+ * - 0.70.69 kept such an app below the camera only in the saver's mode: with Always (and the
+ *   saver's hiding set to Never) Helium still hid its bar and Android drew it beside the camera
+ *   (Dr.Essence's log of 17:12). Since 0.70.70 both modes keep its place.
  *
  * The OLED saver lives in System UI. It sends [ACTION_STATE] when it fades the bar out or
  * brings it back; apps accept it only from a sender holding the status bar permission (System
@@ -212,7 +214,7 @@ internal object FullScreenApps {
         val own = saved?.cutoutMode ?: window.attributes.layoutInDisplayCutoutMode
         val leftAtDefault = own == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
         val camera = config.fullScreenCameraApps.contains(pkg)
-        val hide = want && !keepsPlace(activity, config, camera, leftAtDefault)
+        val hide = want && !keepsPlace(activity, camera, leftAtDefault)
         if (hide) {
             val kept = saved ?: Saved(own, controller.systemBarsBehavior)
                 .also { hidden[window] = it }
@@ -233,23 +235,22 @@ internal object FullScreenApps {
     }
 
     /**
-     * True when the app keeps its place under the status bar instead of taking the bar's space
-     * (0.70.69): in the saver's mode, for an app left out of Camera area that leaves the camera
-     * to Android, while the camera is in the status bar's edge (portrait). There the saver's own
-     * fade hides the bar (StatusBarSaver fades only the bar's icons, `status_bar_contents`, and
-     * Android never tells the app anything), so the app does not move and its own colour shows
-     * around the camera. Taking the bar's space there would bring its buttons next to the camera,
-     * and an app built for Android 15 or newer is drawn there by Android whatever the module
-     * asks (Dr.Essence: Helium, log of 15:29). Telling such an app the camera's strip is still
-     * taken was checked and left out: Android's public copy of an app's insets
+     * True when the app keeps its place under the status bar instead of taking the bar's space:
+     * an app left out of Camera area that leaves the camera to Android, while the camera is in
+     * the status bar's edge (portrait). There System UI fades the bar's icons instead
+     * (StatusBarSaver fades only `status_bar_contents`, and Android never tells the app
+     * anything): with the saver's mode on its own timing (0.70.69), with Always the whole time
+     * that app is open (0.70.70). So the app does not move and its own colour shows around the
+     * camera. Taking the bar's space there would bring its buttons next to the camera, and an app
+     * built for Android 15 or newer is drawn there by Android whatever the module asks
+     * (Dr.Essence: Helium, logs of 15:29 and 17:12). Telling such an app the camera's strip is
+     * still taken was checked and left out: Android's public copy of an app's insets
      * (WindowInsets.Builder.build, phone's framework.jar) drops the legacy "system window" types,
      * the keyboard's room with them, and the exact copy needs a field Android blocks for apps
      * (mTypeInsetsMap, hiddenapi BLOCKED).
      */
-    private fun keepsPlace(activity: Activity, config: Config, camera: Boolean,
-                           leftAtDefault: Boolean): Boolean =
-        config.fullScreenMode == Config.FULL_SCREEN_SAVER && !camera && leftAtDefault &&
-            (activity.display?.cutout?.safeInsetTop ?: 0) > 0
+    private fun keepsPlace(activity: Activity, camera: Boolean, leftAtDefault: Boolean): Boolean =
+        !camera && leftAtDefault && (activity.display?.cutout?.safeInsetTop ?: 0) > 0
 
     /** Sets the window's cutout mode, laying the window out again only if it changes. */
     private fun setCutoutMode(window: Window, mode: Int) {

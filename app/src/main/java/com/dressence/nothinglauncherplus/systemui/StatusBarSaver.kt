@@ -12,6 +12,7 @@ import android.app.NotificationManager
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.view.Display
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -59,7 +60,22 @@ import java.util.WeakHashMap
  * notification (0.70.63), do not. The shade wakes it when a pull starts, not on each frame
  * of it.
  *
- * The settings are read once, when System UI starts (restart System UI after a change).
+ * Full screen set to Always, for an app left out of Camera area (0.70.70): while that app
+ * controls the bar and the camera is in the bar's edge (portrait), the bar's icons stay faded
+ * the whole time ([forced]); the app keeps its place under the bar (FullScreenApps.keepsPlace),
+ * its own colour shows around the camera, a tap on the bar shows it for a moment. System UI is
+ * told which app controls the bar with each change of the bar's state: the window manager calls
+ * CommandQueue.onSystemBarAttributesChanged (System UI's entry for it since Android 12), whose
+ * argument 6 is that app's package (read in Nothing's System UI of Nothing OS 4.1 with
+ * tools/firmware-inspect.sh). Until 0.70.69 such an app took the bar's place and Android drew
+ * it beside the camera (Dr.Essence, log of 17:12).
+ *
+ * A change of its settings applies at once (0.70.70, Dr.Essence: no Restart System UI for
+ * it): LSPosed sends each save to System UI ([ConfigStore.addPushListener], LSPosed 2 and
+ * Vector), and the saver reads them again and starts over. Its hooks are therefore always in,
+ * so it can also be turned on later; until 0.70.69 they were installed only if it was on when
+ * System UI started, and every change needed a restart. (The old Xposed API sends nothing:
+ * there a restart still applies a change.)
  */
 internal object StatusBarSaver {
 
@@ -70,6 +86,8 @@ internal object StatusBarSaver {
         "com.android.systemui.statusbar.data.repository.StatusBarModePerDisplayRepositoryImpl"
     /** The repository's CommandQueue listener (a Kotlin object inside it). */
     private const val CLS_MODE_LISTENER = "$CLS_MODE\$commandQueueCallback\$1"
+    /** System UI's entry for the window manager's status bar calls. */
+    private const val CLS_COMMAND_QUEUE = "com.android.systemui.statusbar.CommandQueue"
 
     /** How long "instant" leaves the bar on after it comes back. */
     private const val INSTANT_MS = 5_000L
@@ -86,6 +104,14 @@ internal object StatusBarSaver {
     @Volatile private var shiftDp = 0
     /** -1 never hides, 0 hides at once, otherwise after this many ms. */
     @Volatile private var hideMs = -1L
+    /** All that shows the bar again is hooked: hiding is allowed only then. */
+    private var wakeHooksOk = false
+    /** A push from the framework waits on the main thread (one for a burst of them). */
+    @Volatile private var pushPending = false
+    /** The app that controls the status bar now (main thread). */
+    private var topPackage: String? = null
+    /** The bar's icons stay faded while [topPackage] is open (main thread), see the class comment. */
+    private var forced = false
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -107,11 +133,6 @@ internal object StatusBarSaver {
     @JvmStatic
     fun install(cl: ClassLoader, store: ConfigStore) {
         settings = store
-        val config = store.get()
-        shiftMs = config.statusBarShiftSeconds * 1000L
-        shiftDp = config.statusBarShiftDp
-        hideMs = if (config.statusBarHideMinutes < 0) -1 else config.statusBarHideMinutes * 60_000L
-        if ((shiftMs <= 0 || shiftDp <= 0) && hideMs < 0) return
         if (!CrashGuard("saver", "status bar saver").allows(store.stamp())) return
 
         val bar = XposedHelpers.findClass(CLS_BAR, cl)
@@ -129,7 +150,7 @@ internal object StatusBarSaver {
         // the shade): if one of them did not install (another System UI build), the bar is
         // never hidden, instead of hidden with only a tap to bring it back. Moving it, which
         // needs none of them, stays (System UI dependency map, 0.70.21).
-        if (hideMs >= 0) try {
+        try {
             val woken = XposedBridge.hookAllMethods(bar, "onInterceptTouchEvent", object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val event = param.args.firstOrNull() as? MotionEvent ?: return
@@ -169,14 +190,105 @@ internal object StatusBarSaver {
                 throw NoSuchMethodError("tap ${woken.size}, notification ${posted.size}," +
                     " shade ${pulled.size}")
             }
+            wakeHooksOk = true
         } catch (t: Throwable) {
-            hideMs = -1
             Hooks.skipped("status bar saver", "what shows the bar again is missing, so it is" +
                 " not hidden (it still moves): $t")
         }
-        if (hideMs >= 0) watchTransient(cl)
-        Hooks.log("status bar saver on: move every ${shiftMs / 1000} s by $shiftDp dp, hide " +
-            if (hideMs < 0) "never" else "after ${hideMs / 1000} s")
+        if (wakeHooksOk) watchTransient(cl)
+        try {
+            watchTopApp(cl, bar)
+        } catch (t: Throwable) {
+            // Only Always's fade is lost; the saver's settings below still apply.
+            Hooks.skipped("status bar saver", "the app that controls the bar is not known: $t")
+        }
+        readSettings(store.get())
+        // A change made in the settings app: read again and applied to every bar, on the main
+        // thread, once for a burst of pushes (one per setting saved).
+        store.addPushListener {
+            if (pushPending) return@addPushListener
+            pushPending = true
+            main.post {
+                pushPending = false
+                guarded {
+                    store.reloadIfChanged()
+                    if (readSettings(store.get())) {
+                        savers.values.toList().forEach { it.start() }
+                        logSettings("settings applied")
+                    }
+                    updateForced() // the Full screen mode or its lists may have changed too
+                }
+            }
+        }
+        logSettings("ready")
+    }
+
+    /**
+     * Which app controls the bar: after each of the window manager's bar state calls for the
+     * phone's own display (argument 6, packageName; it arrives on a binder thread), and again
+     * after a turn (the camera leaves or enters the bar's edge).
+     */
+    private fun watchTopApp(cl: ClassLoader, bar: Class<*>) {
+        val queue = XposedHelpers.findClassIfExists(CLS_COMMAND_QUEUE, cl)
+        val hooked = if (queue == null) 0 else XposedBridge.hookAllMethods(queue,
+            "onSystemBarAttributesChanged", object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (param.args.getOrNull(0) != Display.DEFAULT_DISPLAY) return
+                    val pkg = param.args.getOrNull(6) as? String
+                    main.post {
+                        guarded {
+                            topPackage = pkg
+                            updateForced()
+                        }
+                    }
+                }
+            }).size
+        if (hooked == 0) {
+            Hooks.skipped("status bar saver", "no bar state calls; Always keeps the bar for apps" +
+                " left out of Camera area")
+            return
+        }
+        XposedBridge.hookAllMethods(bar, "onConfigurationChanged", object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                main.post { guarded { updateForced() } }
+            }
+        })
+    }
+
+    /**
+     * Whether the bar's icons stay faded now: Full screen Always, the app that controls the bar
+     * is a full-screen app left out of Camera area, and the camera is in the bar's edge.
+     */
+    private fun updateForced() {
+        val config = settings.get()
+        val pkg = topPackage
+        val cameraInBar = (savers.keys.firstOrNull()?.display?.cutout?.safeInsetTop ?: 0) > 0
+        val now = config.fullScreenMode == Config.FULL_SCREEN_ALWAYS && pkg != null &&
+            pkg in config.fullScreenApps && pkg !in config.fullScreenCameraApps && cameraInBar
+        if (now == forced) return
+        forced = now
+        Hooks.log(if (now) "status bar saver: kept faded while $pkg is open"
+        else "status bar saver: back to its own timing")
+        savers.values.toList().forEach { it.refresh() }
+    }
+
+    /** Reads the saver's settings; true if any of them changed. */
+    private fun readSettings(config: Config): Boolean {
+        val shift = config.statusBarShiftSeconds * 1000L
+        val dp = config.statusBarShiftDp
+        val hide = if (config.statusBarHideMinutes < 0 || !wakeHooksOk) -1L
+        else config.statusBarHideMinutes * 60_000L
+        val changed = shift != shiftMs || dp != shiftDp || hide != hideMs
+        shiftMs = shift
+        shiftDp = dp
+        hideMs = hide
+        return changed
+    }
+
+    private fun logSettings(what: String) {
+        Hooks.log("status bar saver $what: move " +
+            (if (shiftMs > 0 && shiftDp > 0) "every ${shiftMs / 1000} s by $shiftDp dp" else "never") +
+            ", hide " + if (hideMs < 0) "never" else "after ${hideMs / 1000} s")
     }
 
     /**
@@ -229,9 +341,9 @@ internal object StatusBarSaver {
             return
         }
         savers.getOrPut(bar) { Saver(contents) }.start()
-        if (hideMs >= 0) guarded {
-            FullScreenApps.answerQueries(bar.context.applicationContext, settings)
-        }
+        // Also while hiding is off: then the apps that ask hear "shown" (the saver can be
+        // turned on later without a restart, 0.70.70).
+        guarded { FullScreenApps.answerQueries(bar.context.applicationContext, settings) }
         if (screenReceiver == null) {
             // Screen off: the moving stops (the bar's window stays attached with the screen
             // off and on the always-on display, so it went on moving and measuring every few
@@ -321,7 +433,13 @@ internal object StatusBarSaver {
 
         fun start() {
             stop()
-            if (shiftMs > 0 && shiftDp > 0) main.postDelayed(move, shiftMs)
+            if (shiftMs > 0 && shiftDp > 0) {
+                main.postDelayed(move, shiftMs)
+            } else if (contents.translationX != 0f || contents.translationY != 0f) {
+                // Moving turned off: the content goes back to where System UI put it.
+                step = 0
+                contents.animate().translationX(0f).translationY(0f).setDuration(MOVE_MS).start()
+            }
             wake()
         }
 
@@ -341,6 +459,9 @@ internal object StatusBarSaver {
 
         fun pauseMoving() = main.removeCallbacks(move)
 
+        /** After [forced] changed: faded while forced, otherwise the saver's own timing. */
+        fun refresh() = if (forced || hideMs >= 0) wake() else hold()
+
         fun resumeMoving() {
             main.removeCallbacks(move)
             if (shiftMs > 0 && shiftDp > 0) main.postDelayed(move, shiftMs)
@@ -351,6 +472,19 @@ internal object StatusBarSaver {
          * given (a tap), otherwise the set time.
          */
         fun wake(showMs: Long = -1) {
+            if (forced) {
+                // Kept faded (Always): shown only over a swipe, or for a moment after a tap.
+                main.removeCallbacks(hide)
+                when {
+                    transientShown -> hold()
+                    showMs >= 0 -> {
+                        hold()
+                        main.postDelayed(hide, showMs)
+                    }
+                    !hidden -> hide.run()
+                }
+                return
+            }
             if (hideMs < 0) return
             hold()
             if (transientShown) return // Over a full-screen app: stays until it goes.

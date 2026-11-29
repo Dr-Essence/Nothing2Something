@@ -960,8 +960,8 @@ public class SettingsActivity extends Activity {
             }
         }
         ui.row("Camera area", "Apps that may draw beside the camera: " + appCount(camera)
-                        + " · the others stay below it (with Always, apps built for Android 15"
-                        + " or newer not yet); apps and games that choose it themselves are left"
+                        + " · the others stay below it, the bar's icons faded around the camera"
+                        + " (a tap shows them); apps and games that choose it themselves are left"
                         + " as they are",
                 null, ui.chevron(), v -> AppPickerActivity.openCameraArea(this));
     }
@@ -1030,20 +1030,20 @@ public class SettingsActivity extends Activity {
         ui.section("OLED saver");
         choiceRow(ui, "Move the status bar",
                 "Its content shifts a few pixels so no pixel stays lit in one place; never past"
-                        + " the screen's edges · restart System UI",
+                        + " the screen's edges · applies at once",
                 new String[]{"Never", "Every 30 seconds", "Every minute", "Every 2 minutes",
                         "Every 5 minutes", "Every 10 minutes", "Every 15 minutes",
                         "Every 30 minutes"},
                 new int[]{0, 30, 60, 120, 300, 600, 900, 1800},
                 config.statusBarShiftSeconds, value -> config.statusBarShiftSeconds = value);
-        choiceRow(ui, "How far it moves", "At most, on each side · restart System UI",
+        choiceRow(ui, "How far it moves", "At most, on each side · applies at once",
                 new String[]{"1 dp", "2 dp", "3 dp", "4 dp", "6 dp"},
                 new int[]{1, 2, 3, 4, 6},
                 config.statusBarShiftDp, value -> config.statusBarShiftDp = value);
         choiceRow(ui, "Hide the status bar",
                 "Fades out after this time; back on a new notification, when the shade is"
                         + " pulled or the screen turns on; a tap on the bar shows it for 10 s"
-                        + " · restart System UI",
+                        + " · applies at once",
                 new String[]{"Never", "Instantly (shown 5 s)", "After 1 minute",
                         "After 2 minutes", "After 5 minutes", "After 10 minutes",
                         "After 15 minutes", "After 20 minutes", "After 30 minutes"},
