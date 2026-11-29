@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.66, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.67, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.66** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.67** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -121,8 +121,10 @@ in the last builds.
 *Status bar, lock screen and system*
 - Dual status bar with its options and tighter rows; its date hides with the clock.
 - OLED saver, also when a swipe brings the bar back over a full-screen app.
-- Full-screen apps: picked apps hide the status bar and use its space; on LSPosed 2 and
-  Vector, LSPosed asks to add each picked app to the module's scope. *New*
+- Full screen, its own page in Phone: picked apps hide the status bar and stay below the
+  camera, or draw beside it when ticked in Camera area; on LSPosed 2 and Vector an app added
+  joins the module's scope (LSPosed asks) and starts again in the background, an app taken off
+  leaves it, and a change reaches an open app at once. *New*
 - Lock screen in landscape, laid out in the frame it turns in; Check orientation on wake and
   unlock. *New*
 - The fingerprint on the turned lock screen on MediaTek phones only; on Snapdragon phones
@@ -148,6 +150,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.67 | Full screen gets its own page and a Camera area per app; apps join and leave the scope by themselves, without a force stop | Not tested yet |
 | 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Landscape size: fixed (confirmed on the phone and in the log). Turns: fine from a minute after a reboot; the first three after it still waited 1 s (log of 13:35). Helium and IronFox in the module's scope, their full-screen part running (log) |
 | 0.70.65 | A home screen turn no longer waits a second | Not tested yet |
 | 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Glass after a turn: fixed (confirmed on the phone); the unlock turn not yet confirmed |
@@ -269,6 +272,10 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
+- **Fix in 0.70.67, not yet confirmed (reported 2026-11-29, CMF Phone 1): full-screen apps put
+  their buttons behind the camera; an app taken off Full-screen apps had to be unticked in
+  LSPosed by hand; an app added had to be force stopped before it went full screen.** Needs:
+  tests G12 to G15.
 - **Fix in 0.70.64, not yet confirmed: with Check orientation on wake and unlock on, almost
   every unlock turned the screen to landscape and back** (reported 2026-11-28, CMF Phone 1).
   Cause, from DebuG26: the unlock check took a phone held upright but leaning back 66° to 67°
@@ -357,6 +364,39 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.67, Full screen gets its own page and a Camera area per app; apps join and leave
+  the scope by themselves, without a force stop.** From Dr.Essence's reports of 29 November
+  (CMF Phone 1, LSPosed 2.2.1, then 2.2.2).
+  *Its own page:* Full screen moved out of Status bar & quick settings into its own page in
+  Phone (ui/SettingsActivity.java).
+  *Camera area (test G12):* with the status bar hidden, apps that never expected it to go put
+  their buttons behind the camera. Each full-screen app now stays below the camera, the strip
+  beside it black, unless it is ticked in Camera area, where it may draw beside the camera as
+  before. Read in the phone's framework.jar (Nothing OS 4.1): Android makes every window of an
+  app built for Android 15 or newer ALWAYS (ViewRootImpl.adjustLayoutInDisplayCutoutMode)
+  whatever cutout mode it asks for, so a cutout mode alone cannot keep such an app below the
+  camera. The window now fits the camera's strip (fitInsetsTypes = displayCutout, Android's own
+  setting), and Android lays it out below the camera, as it does for an older app at the
+  default mode (systemui/FullScreenApps.kt, ui/AppPickerActivity.java, Config.java).
+  *Taken off, out of the scope (test G13):* an app taken off the list leaves the module's
+  LSPosed scope again (XposedService.removeScope), unless the module needs it there for
+  something else: the apps of its own scope list and the games picked for the 120 fps unlock
+  (ui/ModuleService.kt).
+  *No force stop (tests G14, G15):* LSPosed puts a module into an app only as the app starts,
+  and allowing a scope request does not restart the app (LSPosed 2.2.2's daemon, read with
+  dexdump: the approval only writes LSPosed's list). Once LSPosed answers, the system ends the
+  app's process if all of it is in the background, as Android does to free memory
+  (ActivityManager.killBackgroundProcesses, read in the phone's services.jar): the app keeps its
+  alarms and notifications, its card stays in Recents, and it comes back where it was, with the
+  module in it (system/ScopeRestart.kt). An app on screen is left alone, and a message says to
+  reopen it. A change of the settings now also reaches an open app at once, through the
+  framework's own push of the settings (xposed/ConfigStore.kt).
+  **Checked:** builds with the real Xposed API (assembleRelease, lint included); the new calls
+  read back from the APK (dexdump); Nothing OS 4.1's WindowLayout, ViewRootImpl, PhoneWindow and
+  ActivityManagerService read with tools/firmware-inspect.sh (CI); LSPosed 2.2.2's daemon read
+  with dexdump (only read, never run). **Not checked:** on the phone. **To test:** G6, G11 to
+  G15. **Way back:** 0.70.66, CI run 487 (Backup → Export first, then install it over this
+  one).
 - **0.70.66, landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for
   empty pages.** From Dr.Essence's screenshots of 4 and 29 November, DebuG26 and the reports
   of 2 to 8 November.
@@ -2241,7 +2281,7 @@ working somewhere); the last update says which version it describes.
 <details open>
 <summary><b>Which phones and versions</b> · checked against every Nothing OS build, without a phone</summary>
 
-*As of 0.70.66.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
+*As of 0.70.67.* Only one phone is tested for real: a **CMF Phone 1 on Nothing OS 4.1**. For the
 others, every build of every Nothing and CMF phone in
 [nothing_archive](https://github.com/spike0en/nothing_archive) (232 builds, 13 phones, Nothing OS
 1.5 to 5.0) was checked automatically: each build's Nothing Launcher, System UI, Settings and
@@ -2266,9 +2306,12 @@ SurfaceFlinger tells Qualcomm's composer which layer is the fingerprint's by the
 the name the module changed. On **Vector**, which can report an app as ready more than once,
 each app's hooks are installed once.
 
-**Full-screen apps on other frameworks (0.70.66):** on LSPosed 2 and Vector the module asks
-LSPosed to add each picked app to its scope (LSPosed's own notification); with the old Xposed
-API, each picked app is still ticked in LSPosed by hand.
+**Full screen on other frameworks (0.70.67):** on LSPosed 2 and Vector the module asks
+LSPosed to add each picked app to its scope (LSPosed's own notification), takes an app taken
+off the list out of it again, and a settings change reaches an open app at once; with the old
+Xposed API, each app is still ticked and unticked in LSPosed by hand, and a change applies when
+the app next comes to the front. Camera area works the same on every phone with a camera in
+the screen: it uses only Android's own window settings.
 
 What this check cannot see: hooks found by their shape rather than their name (searched on the
 phone itself), and behaviour that changed under the same names. That is what testers find.

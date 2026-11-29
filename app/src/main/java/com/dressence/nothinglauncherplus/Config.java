@@ -113,6 +113,7 @@ public final class Config {
     public static final String KEY_GAMING_TRAILERS = "gaming_trailers";
     public static final String KEY_GAMING_FRAMES = "gaming_frames";
     public static final String KEY_FULL_SCREEN_MODE = "full_screen_mode";
+    public static final String KEY_FULL_SCREEN_CAMERA_APPS = "full_screen_camera_apps";
 
     /** Full-screen apps: when the picked apps hide the status bar. */
     public static final int FULL_SCREEN_OFF = 0;
@@ -149,6 +150,13 @@ public final class Config {
     public static final String ACTION_RUNNING_SERVICES = MODULE_PKG + ".RUNNING_SERVICES";
     /** Sent when the system font choice changes, for system_server to rebuild its font map. */
     public static final String ACTION_FONT = MODULE_PKG + ".SYSTEM_FONT";
+    /**
+     * To the system (0.70.67): Full-screen apps that LSPosed has just added to the module's
+     * scope, so each starts again with the module (system/ScopeRestart), and the answer.
+     */
+    public static final String ACTION_RESTART_FOR_SCOPE = MODULE_PKG + ".RESTART_FOR_SCOPE";
+    /** The packages a broadcast is about (an ArrayList of package names). */
+    public static final String EXTRA_PACKAGES = "packages";
 
     /** Prefix of the category keys we inject into the Smart drawer. */
     public static final String CATEGORY_PREFIX = "nlplus:";
@@ -353,6 +361,11 @@ public final class Config {
     public final java.util.Set<String> fullScreenApps = new java.util.LinkedHashSet<>();
     /** When they do: FULL_SCREEN_OFF, _SAVER (while the OLED saver hides the bar), _ALWAYS. */
     public int fullScreenMode = FULL_SCREEN_OFF;
+    /**
+     * Full-screen apps (packages) that may draw beside the camera while their bar is hidden
+     * (0.70.67); the others are kept clear of it, see FullScreenApps.
+     */
+    public final java.util.Set<String> fullScreenCameraApps = new java.util.LinkedHashSet<>();
     /** The PerfMTK profile last set from the Game Bar or the Performance page ("" none). */
     public String perfProfile = "";
     /** PerfMTK's thermal limits were last switched off. */
@@ -575,6 +588,12 @@ public final class Config {
             }
         }
         fullScreenMode = in.number(KEY_FULL_SCREEN_MODE, FULL_SCREEN_OFF);
+        fullScreenCameraApps.clear();
+        for (String pkg : in.text(KEY_FULL_SCREEN_CAMERA_APPS, "").split(",")) {
+            if (!pkg.isEmpty()) {
+                fullScreenCameraApps.add(pkg);
+            }
+        }
         gamingCategories.clear();
         for (String pair : in.text(KEY_GAMING_CATEGORIES, "").split(",")) {
             int eq = pair.indexOf('=');
@@ -675,6 +694,7 @@ public final class Config {
         out.text(KEY_UNLOCK_GAMES, String.join(",", unlockGames));
         out.text(KEY_FULL_SCREEN_APPS, String.join(",", fullScreenApps));
         out.number(KEY_FULL_SCREEN_MODE, fullScreenMode);
+        out.text(KEY_FULL_SCREEN_CAMERA_APPS, String.join(",", fullScreenCameraApps));
         StringBuilder gaming = new StringBuilder();
         for (java.util.Map.Entry<String, String> e : gamingCategories.entrySet()) {
             if (gaming.length() > 0) {

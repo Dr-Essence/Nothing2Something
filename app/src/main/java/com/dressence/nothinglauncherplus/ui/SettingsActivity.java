@@ -94,6 +94,7 @@ public class SettingsActivity extends Activity {
     private static final String PAGE_GLASS = "glass";
     private static final String PAGE_GAMING = "gaming";
     private static final String PAGE_SYSTEM_UI = "systemui";
+    private static final String PAGE_FULL_SCREEN = "fullscreen";
     private static final String PAGE_ROTATION = "rotation";
     private static final String PAGE_SOUND = "sound";
     private static final String PAGE_SYSTEM = "system";
@@ -123,6 +124,7 @@ public class SettingsActivity extends Activity {
             case PAGE_GLASS: return "Glass";
             case PAGE_GAMING: return "Gaming";
             case PAGE_SYSTEM_UI: return "Status bar & quick settings";
+            case PAGE_FULL_SCREEN: return "Full screen";
             case PAGE_ROTATION: return "Rotation & landscape";
             case PAGE_SOUND: return "Sound";
             case PAGE_SYSTEM: return "System";
@@ -150,6 +152,9 @@ public class SettingsActivity extends Activity {
                 break;
             case PAGE_SYSTEM_UI:
                 renderSystemUi(ui, config);
+                break;
+            case PAGE_FULL_SCREEN:
+                renderFullScreen(ui, config);
                 break;
             case PAGE_ROTATION:
                 renderRotation(ui, config);
@@ -196,6 +201,7 @@ public class SettingsActivity extends Activity {
                     PAGE_SYSTEM));
             if (!store.config.launcherOnly) {
                 pages.add(PAGE_SYSTEM_UI);
+                pages.add(PAGE_FULL_SCREEN);
                 if (com.dressence.nothinglauncherplus.perf.Device.isCmfPhone1()) {
                     pages.add(PAGE_PERFORMANCE);
                 }
@@ -366,8 +372,12 @@ public class SettingsActivity extends Activity {
         ui.section("Phone");
         if (!store.config.launcherOnly) { // System UI is left as Nothing made it there
             ui.row("Status bar & quick settings", "Ndot clock and date, dual status bar, OLED"
-                    + " saver, full-screen apps, green tiles", null, ui.chevron(),
+                    + " saver, green tiles", null, ui.chevron(),
                     v -> openPage(PAGE_SYSTEM_UI));
+            // Its own page since 0.70.67 (Dr.Essence: full screen is a part of the phone, not
+            // of the status bar); until then a section of the status bar's page.
+            ui.row("Full screen", "Picked apps without the status bar, each beside the camera"
+                    + " or below it", null, ui.chevron(), v -> openPage(PAGE_FULL_SCREEN));
         }
         ui.row("Rotation & landscape", store.config.launcherOnly ? "Home screen rotation"
                 : "Home, lock screen, always-on display, system screens, live wallpapers", null,
@@ -925,6 +935,40 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
+    /**
+     * Full screen (0.70.67: its own page in Phone, moved out of the status bar's page): when the
+     * picked apps hide the status bar, which apps, and which of them may draw beside the camera.
+     */
+    private void renderFullScreen(Ui ui, Config config) {
+        ui.section("Full-screen apps");
+        choiceRow(ui, "Full screen",
+                "Picked apps hide the status bar; a swipe from the top shows it for a moment"
+                        + " · a change reaches an open app at once",
+                new String[]{"Off", "While the OLED saver hides the bar", "Always"},
+                new int[]{Config.FULL_SCREEN_OFF, Config.FULL_SCREEN_SAVER,
+                        Config.FULL_SCREEN_ALWAYS},
+                config.fullScreenMode, value -> config.fullScreenMode = value);
+        ui.row("Apps", appCount(config.fullScreenApps.size())
+                        + " · LSPosed asks to add each new app to the module's scope: allow it,"
+                        + " and the app starts again with full screen; an app taken off the list"
+                        + " leaves the scope too (on older LSPosed, tick or untick it there)",
+                null, ui.chevron(), v -> AppPickerActivity.openFullScreen(this));
+        int camera = 0;
+        for (String pkg : config.fullScreenCameraApps) {
+            if (config.fullScreenApps.contains(pkg)) {
+                camera++;
+            }
+        }
+        ui.row("Camera area", "Apps that may draw beside the camera: " + appCount(camera)
+                        + " · the others stay below it, so nothing of theirs is hidden behind it",
+                null, ui.chevron(), v -> AppPickerActivity.openCameraArea(this));
+    }
+
+    /** "No apps", "1 app", "3 apps". */
+    private static String appCount(int count) {
+        return count == 0 ? "No apps" : count == 1 ? "1 app" : count + " apps";
+    }
+
     private void renderSystemUi(Ui ui, Config config) {
         restartSystemUiRow(ui);
         ui.section("Status bar");
@@ -1003,22 +1047,6 @@ public class SettingsActivity extends Activity {
                         "After 15 minutes", "After 20 minutes", "After 30 minutes"},
                 new int[]{-1, 0, 1, 2, 5, 10, 15, 20, 30},
                 config.statusBarHideMinutes, value -> config.statusBarHideMinutes = value);
-
-        ui.section("Full-screen apps");
-        choiceRow(ui, "Full screen",
-                "Picked apps hide the status bar and use its space, also beside the camera; a"
-                        + " swipe from the top shows the bar for a moment · from the next time an"
-                        + " app opens",
-                new String[]{"Off", "While the OLED saver hides the bar", "Always"},
-                new int[]{Config.FULL_SCREEN_OFF, Config.FULL_SCREEN_SAVER,
-                        Config.FULL_SCREEN_ALWAYS},
-                config.fullScreenMode, value -> config.fullScreenMode = value);
-        int fullScreen = config.fullScreenApps.size();
-        ui.row("Apps", (fullScreen == 0 ? "No apps" : fullScreen == 1 ? "1 app"
-                        : fullScreen + " apps")
-                        + " · LSPosed asks to add each new app to the module's scope: allow it,"
-                        + " then reopen the app (on older LSPosed, tick the app there)",
-                null, ui.chevron(), v -> AppPickerActivity.openFullScreen(this));
 
         ui.section("Quick settings");
         ui.switchRow("Green quick settings", "Quick settings icons in glowing green · turned"

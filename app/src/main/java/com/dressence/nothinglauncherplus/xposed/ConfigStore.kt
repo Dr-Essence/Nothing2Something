@@ -27,6 +27,20 @@ class ConfigStore private constructor(private val source: Source) {
     @Volatile
     private var config: Config = Config.read(source.prefs)
     private val changeListeners = CopyOnWriteArrayList<Runnable>()
+    private val pushListeners = CopyOnWriteArrayList<Runnable>()
+
+    init {
+        // On the framework's thread, inside its callback: a listener's failure stays here.
+        source.onPush = Runnable {
+            for (listener in pushListeners) {
+                try {
+                    listener.run()
+                } catch (t: Throwable) {
+                    Hooks.log("settings push: $t")
+                }
+            }
+        }
+    }
 
     fun get(): Config = config
 
@@ -88,18 +102,38 @@ class ConfigStore private constructor(private val source: Source) {
         changeListeners.add(listener)
     }
 
+    /**
+     * Runs [listener] each time the framework sends this process changed settings (0.70.67, for
+     * Full-screen apps: a change reaches an open app at once). Only the modern API sends them:
+     * there the framework keeps the settings and passes every change to each hooked app, which
+     * is the way the framework's own documentation gives for settings (libxposed service:
+     * "for configuration updates, use getRemotePreferences and
+     * OnSharedPreferenceChangeListener"). The old API's file sends nothing; there a feature
+     * reads it again when it next looks ([reloadIfChanged]).
+     *
+     * Called once for each setting that changed, on the framework's thread: a listener moves
+     * its work to its own thread, and does it once for a burst of calls.
+     */
+    fun addPushListener(listener: Runnable) {
+        pushListeners.add(listener)
+    }
+
     /** Where the settings are read from: the shared file, or the framework's copy. */
     private interface Source {
         val prefs: SharedPreferences
 
         /** True once after the settings changed; the next [prefs] read gives the new ones. */
         fun takeChange(): Boolean
+
+        /** Run when the framework sends a change ([addPushListener]); never for the old file. */
+        var onPush: Runnable?
     }
 
     /** Old API: the settings app's file, read again when its time changes. */
     private class FileSource : Source {
         private val file = XSharedPreferences(Config.MODULE_PKG, Config.PREFS_NAME)
         override val prefs: SharedPreferences get() = file
+        override var onPush: Runnable? = null
 
         override fun takeChange(): Boolean {
             if (!file.hasFileChanged()) {
@@ -122,6 +156,8 @@ class ConfigStore private constructor(private val source: Source) {
         private val oldFile: SharedPreferences? = if (useRemote) null else oldFile()
         @Volatile
         private var changed = false
+        @Volatile
+        override var onPush: Runnable? = null
 
         override val prefs: SharedPreferences
             get() = if (useRemote) remote else oldFile ?: remote
@@ -130,6 +166,7 @@ class ConfigStore private constructor(private val source: Source) {
         private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             useRemote = true
             changed = true
+            onPush?.run()
         }
 
         init {

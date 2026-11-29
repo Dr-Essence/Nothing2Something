@@ -123,6 +123,15 @@ No dates.
 **Ideas kept for later, not on the Roadmap:** (the unrooted tools below support both Shizuku and
 Dhizuku; Dhizuku needs the user to make it device owner, which Android only allows on a phone
 with no accounts added, so its setup is explained step by step)
+- **Address bar below the camera, the camera's strip once it hides** (Dr.Essence, 2026-11-29):
+  in browsers that hide their address bar on scroll (Chromium- and Firefox-based), the app
+  stays below the camera while the bar shows and uses the strip once it hides. Android gives no
+  signal for it: it needs a hook into each browser family's own toolbar code, and each switch
+  lays the window out again (the page may jump by the strip's height). A prototype on one
+  browser first.
+- **Module updates without a reboot** (found 2026-11-29): LSPosed 2.2.2 offers its service's
+  API 102 (getRunningTargets, hotReloadModule), which loads a new module build into the
+  processes the module already runs in. The module would have to support being reloaded.
 - Status bar colours (icons and text in a colour the user picks; a user's suggestion, idea
   from Iconify).
 - **A Nothing debloater, as its own small app or module, not part of Nothing2Something**

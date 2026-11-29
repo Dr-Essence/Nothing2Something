@@ -45,12 +45,14 @@ import java.util.concurrent.Executors;
  * folder is looked up again then), so a folder just made keeps what is chosen.
  *
  * The same page picks the Full-screen apps ([#openFullScreen]): there an app is chosen by its
- * package (all its launcher entries at once) and folders are not mentioned.
+ * package (all its launcher entries at once) and folders are not mentioned. And, among those,
+ * the apps that may draw beside the camera ([#openCameraArea], 0.70.67).
  */
 public class AppPickerActivity extends Activity {
 
     private static final String EXTRA_FOLDER = "folder";
     private static final String EXTRA_FULL_SCREEN = "full_screen";
+    private static final String EXTRA_CAMERA_AREA = "camera_area";
 
     static void open(Context context, String folderId) {
         context.startActivity(new Intent(context, AppPickerActivity.class)
@@ -63,6 +65,15 @@ public class AppPickerActivity extends Activity {
                 .putExtra(EXTRA_FULL_SCREEN, true));
     }
 
+    /**
+     * The same picker for the Full-screen apps that may draw beside the camera (0.70.67): only
+     * the apps in the Full-screen list are shown, by package as there.
+     */
+    static void openCameraArea(Context context) {
+        context.startActivity(new Intent(context, AppPickerActivity.class)
+                .putExtra(EXTRA_CAMERA_AREA, true));
+    }
+
     private final List<Apps.App> all = new ArrayList<>();
     private final List<Apps.App> shown = new ArrayList<>();
     private final Set<String> chosen = new LinkedHashSet<>();
@@ -73,6 +84,8 @@ public class AppPickerActivity extends Activity {
     private String folderId;
     /** Picking the Full-screen apps list instead of a folder's apps. */
     private boolean fullScreenList;
+    /** Picking which Full-screen apps may draw beside the camera. */
+    private boolean cameraList;
     private String query = "";
     private int accent;
     private BaseAdapter adapter;
@@ -83,16 +96,23 @@ public class AppPickerActivity extends Activity {
         super.onCreate(savedInstanceState);
         store = new SettingsStore(this);
         fullScreenList = getIntent().getBooleanExtra(EXTRA_FULL_SCREEN, false);
+        cameraList = getIntent().getBooleanExtra(EXTRA_CAMERA_AREA, false);
         folderId = getIntent().getStringExtra(EXTRA_FOLDER);
-        Config.Folder folder = fullScreenList ? null : store.config.folderForId(folderId);
-        if (folder == null && !fullScreenList) {
+        boolean byPackage = fullScreenList || cameraList;
+        Config.Folder folder = byPackage ? null : store.config.folderForId(folderId);
+        if (folder == null && !byPackage) {
             finish();
             return;
         }
         TypedArray a = obtainStyledAttributes(new int[] {android.R.attr.colorAccent});
         accent = a.getColor(0, 0xFFD71921);
         a.recycle();
-        all.addAll(Apps.all(this));
+        for (Apps.App app : Apps.all(this)) {
+            // The camera choice is only for apps that go full screen.
+            if (!cameraList || store.config.fullScreenApps.contains(packageOf(app.component))) {
+                all.add(app);
+            }
+        }
         java.util.ArrayList<String> kept = savedInstanceState != null
                 ? savedInstanceState.getStringArrayList(STATE_CHOSEN) : null;
         if (kept != null) {
@@ -103,13 +123,16 @@ public class AppPickerActivity extends Activity {
             for (Apps.App app : all) {
                 boolean in = fullScreenList
                         ? store.config.fullScreenApps.contains(packageOf(app.component))
+                        : cameraList
+                        ? store.config.fullScreenCameraApps.contains(packageOf(app.component))
                         : store.config.folderForComponent(app.component) == folder;
                 if (in) {
                     chosen.add(app.component);
                 }
             }
         }
-        setContentView(build(fullScreenList ? "Full-screen apps" : folder.name));
+        setContentView(build(fullScreenList ? "Full-screen apps"
+                : cameraList ? "Camera area" : folder.name));
         filter();
     }
 
@@ -261,6 +284,10 @@ public class AppPickerActivity extends Activity {
     }
 
     private void updateCount() {
+        if (cameraList && all.isEmpty()) {
+            count.setText("No full-screen apps yet: pick them under Apps first");
+            return;
+        }
         count.setText(chosen.size() == 1 ? "1 app chosen" : chosen.size() + " apps chosen");
     }
 
@@ -268,23 +295,39 @@ public class AppPickerActivity extends Activity {
     private void save() {
         store.reload();
         Config config = store.config;
-        if (fullScreenList) {
+        if (fullScreenList || cameraList) {
             // The list is of apps (packages): an app with several launcher entries is one app.
-            // Packages this page did not list (not installed now) stay picked.
+            // Packages this page did not list (not installed now) stay as they were.
             java.util.Set<String> listedPackages = new java.util.HashSet<>();
             for (Apps.App app : all) {
                 listedPackages.add(packageOf(app.component));
             }
-            config.fullScreenApps.removeIf(listedPackages::contains);
             java.util.Set<String> picked = new java.util.LinkedHashSet<>();
             for (String component : chosen) {
                 picked.add(packageOf(component));
             }
+            if (cameraList) {
+                config.fullScreenCameraApps.removeIf(listedPackages::contains);
+                config.fullScreenCameraApps.addAll(picked);
+                store.save(this);
+                finish();
+                return;
+            }
+            // The apps taken off the list (0.70.67): only listed ones can have been unticked.
+            java.util.Set<String> removed = new java.util.LinkedHashSet<>(config.fullScreenApps);
+            removed.retainAll(listedPackages);
+            removed.removeAll(picked);
+            config.fullScreenApps.removeIf(listedPackages::contains);
             config.fullScreenApps.addAll(picked);
+            // Their camera choice goes with them: the Camera area list stays a part of this one.
+            config.fullScreenCameraApps.removeAll(removed);
             store.save(this);
             // Full screen works inside each app, so each needs the module's LSPosed scope:
-            // LSPosed 2 and Vector ask the user to add the ones not in it yet (0.70.66).
+            // LSPosed 2 and Vector ask the user to add the ones not in it yet (0.70.66), and
+            // the ones taken off leave it again (0.70.67), unless the module needs them there
+            // for something else (ModuleService.removeScope).
             ModuleService.requestScope(picked);
+            ModuleService.removeScope(this, removed, config);
             finish();
             return;
         }
@@ -346,7 +389,7 @@ public class AppPickerActivity extends Activity {
             component = app.component;
             name.setText(app.label);
             boolean on = chosen.contains(app.component);
-            Config.Folder owner = fullScreenList ? null
+            Config.Folder owner = fullScreenList || cameraList ? null
                     : store.config.folderForComponent(app.component);
             boolean elsewhere = owner != null && !owner.id.equals(folderId);
             where.setText(elsewhere ? (on ? "Moves here from " : "In ") + owner.name : "");

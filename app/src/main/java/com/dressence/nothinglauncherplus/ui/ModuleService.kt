@@ -1,11 +1,17 @@
 package com.dressence.nothinglauncherplus.ui
 
+import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import com.dressence.nothinglauncherplus.Broadcasts
 import com.dressence.nothinglauncherplus.Config
+import com.dressence.nothinglauncherplus.R
+import com.dressence.nothinglauncherplus.system.ScopeRestart
 import com.dressence.nothinglauncherplus.xposed.Hooks
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
@@ -46,6 +52,9 @@ object ModuleService {
     private val changeListeners = CopyOnWriteArrayList<Runnable>()
     /** Apps to ask the framework to add to the module's scope once its service connects. */
     private val scopeWanted: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Apps to take out of the module's scope once its service connects. */
+    private val scopeUnwanted: MutableSet<String> =
+        java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** True once the modern API's service is connected. */
     @JvmStatic
@@ -100,6 +109,7 @@ object ModuleService {
             OldSettings.removeOldFiles(context)
         }
         askForScope(bound) // Apps picked before the service connected.
+        leaveScope(bound) // Apps taken off before it connected.
         main.post { changeListeners.forEach(Runnable::run) }
     }
 
@@ -119,6 +129,7 @@ object ModuleService {
         if (packages.isEmpty()) {
             return
         }
+        scopeUnwanted.removeAll(packages.toSet())
         scopeWanted.addAll(packages)
         val bound = service ?: return // Asked as soon as the service connects (onConnected).
         worker.execute { askForScope(bound) }
@@ -138,7 +149,7 @@ object ModuleService {
             }
             bound.requestScope(missing, object : XposedService.OnScopeEventListener {
                 override fun onScopeRequestApproved(approved: List<String>) {
-                    tell("Added to the module's scope: reopen ${names(approved)} to use it")
+                    main.post { startAgain(approved) }
                 }
 
                 override fun onScopeRequestFailed(message: String) {
@@ -147,6 +158,85 @@ object ModuleService {
             })
         } catch (t: Throwable) {
             Hooks.log("scope request failed: $t")
+        }
+    }
+
+    /**
+     * Asks the system to start [approved] again (apps LSPosed has just added to the scope), so
+     * the module is in them the next time they open, and says which ones need reopening
+     * (0.70.67: Dr.Essence had to force stop each one by hand). LSPosed puts a module into an
+     * app only as the app's process starts, and allowing a scope request does not restart the
+     * app (LSPosed 2.2.2's daemon, read with dexdump). The system ends the app's process only
+     * if all of it is in the background, as Android does to free memory (system/ScopeRestart).
+     * With no answer (a system without that part), the app is to be reopened, as before.
+     */
+    private fun startAgain(approved: List<String>) {
+        val context = appContext ?: return
+        // Carrying who sent it: the system acts only for this app (Broadcasts).
+        context.sendOrderedBroadcast(Intent(Config.ACTION_RESTART_FOR_SCOPE)
+            .setPackage("android")
+            .putStringArrayListExtra(Config.EXTRA_PACKAGES, ArrayList(approved)),
+            null, Broadcasts.withIdentity(), object : BroadcastReceiver() {
+                override fun onReceive(c: Context, intent: Intent) {
+                    val answer = getResultExtras(false)
+                    val ready = answer?.getStringArrayList(ScopeRestart.STARTS_AGAIN).orEmpty()
+                    val reopen = approved - ready.toSet()
+                    val said = ArrayList<String>()
+                    if (ready.isNotEmpty()) {
+                        said += "full screen is ready in ${names(ready)}"
+                    }
+                    if (reopen.isNotEmpty()) {
+                        said += "close ${names(reopen)} in Recents and open " +
+                            (if (reopen.size == 1) "it" else "them") + " again for full screen"
+                    }
+                    tell("Added to the module's scope: " + said.joinToString("; "))
+                }
+            }, main, Activity.RESULT_CANCELED, null, null)
+    }
+
+    /**
+     * Takes [packages] (apps just taken off the Full-screen list) out of the module's scope
+     * again (0.70.67: until now each had to be unticked in LSPosed by hand, Dr.Essence).
+     *
+     * Never taken out: the apps the module names in its own scope list (res/values/arrays.xml:
+     * the launcher, System UI, the keyboard and the others it changes), the games picked for
+     * the 120 fps unlock, which runs in the same apps ([Config.unlockGames]), and the module
+     * itself. LSPosed only takes the app off its list (LSPosed 2.2.2's daemon: nothing is
+     * stopped); an app still open keeps the module until it closes and shows its status bar
+     * again as it comes back (FullScreenApps reads the list each time).
+     */
+    @JvmStatic
+    fun removeScope(context: Context, packages: Collection<String>, config: Config) {
+        val fixed = context.resources.getStringArray(R.array.xposed_scope).toSet()
+        val leaving = packages.filter {
+            it !in fixed && it !in config.unlockGames && it != Config.MODULE_PKG
+        }
+        if (leaving.isEmpty()) {
+            return
+        }
+        scopeWanted.removeAll(leaving.toSet())
+        scopeUnwanted.addAll(leaving)
+        val bound = service ?: return // Done as soon as the service connects (onConnected).
+        worker.execute { leaveScope(bound) }
+    }
+
+    /** On the worker: takes the unwanted apps that are in the scope out of it. */
+    private fun leaveScope(bound: XposedService) {
+        val unwanted = scopeUnwanted.toList()
+        if (unwanted.isEmpty()) {
+            return
+        }
+        try {
+            val inScope = bound.scope.toSet()
+            scopeUnwanted.removeAll(unwanted.toSet())
+            val leaving = unwanted.filter { it in inScope }
+            if (leaving.isEmpty()) {
+                return
+            }
+            bound.removeScope(leaving)
+            tell("Taken out of the module's scope: ${names(leaving)}")
+        } catch (t: Throwable) {
+            Hooks.log("scope removal failed: $t")
         }
     }
 

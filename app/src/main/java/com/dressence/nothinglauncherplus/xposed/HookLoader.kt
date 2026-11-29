@@ -17,6 +17,7 @@ import com.dressence.nothinglauncherplus.system.HiddenAppIcon
 import com.dressence.nothinglauncherplus.system.OrientationProbe
 import com.dressence.nothinglauncherplus.system.RotationSensor
 import com.dressence.nothinglauncherplus.system.SaverRefreshRate
+import com.dressence.nothinglauncherplus.system.ScopeRestart
 import com.dressence.nothinglauncherplus.system.SettingsReload
 import com.dressence.nothinglauncherplus.system.SystemFonts
 import com.dressence.nothinglauncherplus.system.SystemShortcuts
@@ -171,6 +172,8 @@ internal object HookLoader {
         Hooks.install("system shortcuts") { SystemShortcuts.install(cl) }
         Hooks.install("saver refresh rate") { SaverRefreshRate.install(cl, store) }
         Hooks.install("battery saver sync") { BatterySaverSync.install(cl) }
+        // Full-screen apps just added to the scope start again with the module (0.70.67).
+        Hooks.install("scope restart") { ScopeRestart.install(cl, store) }
     }
 
     /** "Launcher only" is on (read as this process starts); off if it cannot be read. */
