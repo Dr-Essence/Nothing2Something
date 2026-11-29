@@ -150,7 +150,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
-| 0.70.67 | Full screen gets its own page and a Camera area per app; apps join and leave the scope by themselves, without a force stop | Not tested yet |
+| 0.70.67 | Full screen gets its own page and a Camera area per app; apps join and leave the scope by themselves, without a force stop | **Known problem:** full-screen apps left out of Camera area close as they open (Helium, IronFox). Workaround: tick them in Camera area, or 0.70.66. An app added was restarted with the module (log) |
 | 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Landscape size: fixed (confirmed on the phone and in the log). Turns: fine from a minute after a reboot; the first three after it still waited 1 s (log of 13:35). Helium and IronFox in the module's scope, their full-screen part running (log) |
 | 0.70.65 | A home screen turn no longer waits a second | Not tested yet |
 | 0.70.64 | Unlocking no longer turns the screen to landscape and back; glass right after a turn | Glass after a turn: fixed (confirmed on the phone); the unlock turn not yet confirmed |
@@ -272,6 +272,16 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
+- **Known problem in 0.70.67 (reported 2026-11-29, CMF Phone 1): every full-screen app left
+  out of Camera area closes as soon as it opens (Helium three times, IronFox once in the log
+  of 14:52).** Cause, from the log: Android's window manager refuses the setting 0.70.67 used
+  to keep those apps below the camera ("Main window … that isn't translucent trying to fit
+  insets. fitInsetsTypes=displayCutout", DisplayPolicy.adjustWindowParamsLw). Mistake
+  recorded: only the app's side of Android's code was read (framework.jar), not the window
+  manager's own check (services.jar). Workaround until a fix: tick every full-screen app in
+  Camera area (they then behave as in 0.70.66), or install 0.70.66 (CI run 487). Next: the
+  window manager's rule read in the phone's services.jar, and a way below the camera that stays
+  inside it, shown as a mock-up first.
 - **Fix in 0.70.67, not yet confirmed (reported 2026-11-29, CMF Phone 1): full-screen apps put
   their buttons behind the camera; an app taken off Full-screen apps had to be unticked in
   LSPosed by hand; an app added had to be force stopped before it went full screen.** Needs:
