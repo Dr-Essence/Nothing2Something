@@ -97,7 +97,7 @@ These come before everything else, because they protect the phone and the user's
 | A1 | Install the CI build over the previous one, reboot | The phone boots normally; the launcher opens; folders and settings are kept |
 | A2 | Turn the module off in LSPosed, reboot | Nothing Launcher, System UI and Settings look and work exactly as stock |
 | A3 | Turn it back on, reboot | Everything comes back as it was set, no folders lost |
-| A4 | Launcher only on, Restart Nothing Launcher | Only the launcher and widgets change; status bar, quick settings, lock screen, fonts are stock |
+| A4 | Launcher only on, reboot (the system's part follows only after a reboot); afterwards off again, reboot | With it on, only the launcher and widgets change; status bar, quick settings, lock screen, fonts are stock. Off again, everything comes back |
 | A5 | Backup → Export, then change a folder, then Import the file | The setup returns exactly as exported, covers included |
 | A6 | Restore missing home items | Missing icons come back; nothing is duplicated, nothing is removed |
 | A7 | Diagnostics → Hook health | All hooks report as working; note any that do not |
