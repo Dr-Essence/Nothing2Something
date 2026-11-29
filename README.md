@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.67, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.68, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.67** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.68** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -121,10 +121,11 @@ in the last builds.
 *Status bar, lock screen and system*
 - Dual status bar with its options and tighter rows; its date hides with the clock.
 - OLED saver, also when a swipe brings the bar back over a full-screen app.
-- Full screen, its own page in Phone: picked apps hide the status bar and stay below the
-  camera, or draw beside it when ticked in Camera area; on LSPosed 2 and Vector an app added
-  joins the module's scope (LSPosed asks) and starts again in the background, an app taken off
-  leaves it, and a change reaches an open app at once. *New*
+- Full screen, its own page in Phone: picked apps hide the status bar; apps ticked in Camera
+  area draw beside the camera, the others stay below it (apps built for Android 15 or newer
+  not yet); on LSPosed 2 and Vector an app added joins the module's scope (LSPosed asks) and
+  starts again in the background, an app taken off leaves it, and a change reaches an open
+  app at once. *New*
 - Lock screen in landscape, laid out in the frame it turns in; Check orientation on wake and
   unlock. *New*
 - The fingerprint on the turned lock screen on MediaTek phones only; on Snapdragon phones
@@ -150,6 +151,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.68 | Full-screen apps no longer close; the saver's Never keeps their bar | Not tested yet |
 | 0.70.67 | Full screen gets its own page and a Camera area per app; apps join and leave the scope by themselves, without a force stop | **Known problem:** full-screen apps left out of Camera area close as they open (Helium, IronFox). Workaround: tick them in Camera area, or 0.70.66. An app added was restarted with the module (log) |
 | 0.70.66 | Landscape keeps the portrait size again; Full-screen apps ask LSPosed; a log for empty pages | Landscape size: fixed (confirmed on the phone and in the log). Turns: fine from a minute after a reboot; the first three after it still waited 1 s (log of 13:35). Helium and IronFox in the module's scope, their full-screen part running (log) |
 | 0.70.65 | A home screen turn no longer waits a second | Not tested yet |
@@ -272,20 +274,24 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
-- **Known problem in 0.70.67 (reported 2026-11-29, CMF Phone 1): every full-screen app left
-  out of Camera area closes as soon as it opens (Helium three times, IronFox once in the log
-  of 14:52).** Cause, from the log: Android's window manager refuses the setting 0.70.67 used
-  to keep those apps below the camera ("Main window … that isn't translucent trying to fit
-  insets. fitInsetsTypes=displayCutout", DisplayPolicy.adjustWindowParamsLw). Mistake
-  recorded: only the app's side of Android's code was read (framework.jar), not the window
-  manager's own check (services.jar). Workaround until a fix: tick every full-screen app in
-  Camera area (they then behave as in 0.70.66), or install 0.70.66 (CI run 487). Next: the
-  window manager's rule read in the phone's services.jar, and a way below the camera that stays
-  inside it, shown as a mock-up first.
-- **Fix in 0.70.67, not yet confirmed (reported 2026-11-29, CMF Phone 1): full-screen apps put
-  their buttons behind the camera; an app taken off Full-screen apps had to be unticked in
-  LSPosed by hand; an app added had to be force stopped before it went full screen.** Needs:
-  tests G12 to G15.
+- **Fix in 0.70.68, not yet confirmed (reported 2026-11-29, CMF Phone 1): in 0.70.67 every
+  full-screen app left out of Camera area closed as it opened** (Helium three times, IronFox
+  once, log of 14:52): Android's window manager refuses the window setting 0.70.67 used
+  (DisplayPolicy.adjustWindowParamsLw, read in the phone's services.jar). The setting is taken
+  out. Needs: test G12.
+- **Fix in 0.70.68, not yet confirmed (reported 2026-11-29, CMF Phone 1): with Full screen set
+  to While the OLED saver hides the bar and Hide the status bar set to Never, full-screen apps
+  kept their status bar hidden** until they were closed (log of 14:57). Needs: test G16.
+- **Open (reported 2026-11-29): full-screen apps built for Android 15 or newer are drawn beside
+  the camera even when left out of Camera area.** Android makes their window cover the
+  camera's strip whatever the module asks (ViewRootImpl.adjustLayoutInDisplayCutoutMode), and
+  refuses a window that avoids it. Next: keeping their buttons below the camera through the
+  insets the app lays itself out with; shown as a mock-up first. Test G12 says which apps are
+  affected.
+- **Fix in 0.70.67, not yet confirmed (reported 2026-11-29, CMF Phone 1): an app taken off
+  Full-screen apps had to be unticked in LSPosed by hand; an app added had to be force stopped
+  before it went full screen.** Seen in the log of 14:52: an app added was started again with
+  the module ("scope restart: starts again"). Needs: tests G13 to G15.
 - **Fix in 0.70.64, not yet confirmed: with Check orientation on wake and unlock on, almost
   every unlock turned the screen to landscape and back** (reported 2026-11-28, CMF Phone 1).
   Cause, from DebuG26: the unlock check took a phone held upright but leaning back 66° to 67°
@@ -374,6 +380,29 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.68, full-screen apps no longer close; the saver's Never keeps their bar.** From
+  Dr.Essence's LSPosed logs of 14:52 and 14:57 (29 November, CMF Phone 1).
+  *No more closing (test G12):* 0.70.67 kept apps left out of Camera area below the camera by
+  making their window fit the camera's strip. Android's window manager refuses that for an
+  opaque app window (DisplayPolicy.adjustWindowParamsLw, read in the phone's services.jar: the
+  main window of an activity that fills the screen may not fit insets), so every such app
+  closed as it opened (Helium three times, IronFox once). Taken out: a window left out of Camera
+  area keeps its own cutout mode, and an app left at Android's default stays below the camera,
+  as Android does it. Apps built for Android 15 or newer are drawn beside the camera by Android
+  whatever the module asks (ViewRootImpl.adjustLayoutInDisplayCutoutMode); a way to keep their
+  buttons below it comes as a mock-up first. Mistake recorded: 0.70.67 read only the app's side
+  of Android (framework.jar), not the window manager's own check (systemui/FullScreenApps.kt).
+  *The saver's Never (test G16):* with Full screen set to While the OLED saver hides the bar,
+  apps kept their bar hidden after the saver was set to Never: System UI tells the apps the
+  bar is back only while its hiding is on, so an app a previous System UI had told "hidden"
+  stayed so until it closed (log of 14:57: the saver hid the bar at once until 14:55, then
+  "hide never"). In that mode an app now hides its bar only while the saver's hiding is on, and
+  the change reaches an open app at once (systemui/FullScreenApps.kt).
+  **Checked:** builds with the real Xposed API (assembleRelease, lint included); no fit-insets
+  call left in the APK (dexdump); the window manager's rule read in the phone's services.jar
+  (tools/firmware-inspect.sh, CI). **Not checked:** on the phone. **To test:** G12 (the app
+  stays open; which apps stay below the camera) and G16. **Way back:** 0.70.66, CI run 487
+  (0.70.67 closes the apps left out of Camera area); Backup → Export first.
 - **0.70.67, Full screen gets its own page and a Camera area per app; apps join and leave
   the scope by themselves, without a force stop.** From Dr.Essence's reports of 29 November
   (CMF Phone 1, LSPosed 2.2.1, then 2.2.2).

@@ -8,7 +8,6 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -23,8 +22,8 @@ import java.util.WeakHashMap
 /**
  * Full-screen apps: picked apps hide the status bar and use its space, either always or while
  * the OLED saver has faded the bar out ([StatusBarSaver]). A swipe from the top shows the bar
- * for a moment, as in a game. Each app either stays below the camera or may draw beside it
- * (Camera area, 0.70.67).
+ * for a moment, as in a game. Apps ticked in Camera area may draw beside the camera too
+ * (0.70.67).
  *
  * How (and why this way): Android lets every app do exactly this itself, with
  * `WindowInsetsController.hide(statusBars())` and "show transient bars by swipe" (immersive
@@ -36,29 +35,32 @@ import java.util.WeakHashMap
  * insets machinery there by hand, so it was not done.
  *
  * The camera: in portrait the status bar is almost exactly the camera's strip (113 px against
- * 106 px on the CMF Phone 1). Read in the phone's framework.jar (Nothing OS 4.1):
- * - `WindowLayout.computeFrames` keeps a window with the default cutout mode out of that strip
- *   once the bar is gone, and lets SHORT_EDGES and ALWAYS windows into it.
- * - `ViewRootImpl.adjustLayoutInDisplayCutoutMode` makes every window of an app built for
- *   Android 15 or newer (edge to edge, PhoneWindow's PRIVATE_FLAG_EDGE_TO_EDGE_ENFORCED) ALWAYS,
- *   whatever mode it asks for, as long as the window covers the screen and fits no insets
- *   itself (`getFitInsetsTypes() == 0`, `getFitInsetsSides() == 0`).
- * - `computeFrames` first takes away from a window what its fit-insets types cover, the
- *   camera's strip too with `WindowInsets.Type.displayCutout()`.
+ * 106 px on the CMF Phone 1). Read in the phone's Nothing OS 4.1:
+ * - `WindowLayout.computeFrames` (framework.jar) keeps a window with the default cutout mode
+ *   out of that strip once the bar is gone, and lets SHORT_EDGES and ALWAYS windows into it.
+ * - `ViewRootImpl.adjustLayoutInDisplayCutoutMode` (framework.jar) makes every window of an
+ *   app built for Android 15 or newer (edge to edge) ALWAYS, whatever mode it asks for.
+ * - `DisplayPolicy.adjustWindowParamsLw` (services.jar) refuses an opaque activity's main
+ *   window that tries to fit insets: the app closes with "Main window ... that isn't
+ *   translucent trying to fit insets".
  *
  * So, while the bar is hidden:
  * - **Beside the camera** (the app is in Camera area): a window left at the default mode asks
  *   for SHORT_EDGES, Android's mode for drawing beside a camera on the short edges; an app
  *   that chose a mode itself, or an app built for Android 15+, already draws there.
- * - **Below it** (every other app, the default since 0.70.67): the window fits the camera's
- *   strip (`fitInsetsTypes` = displayCutout), so Android lays it out below the camera and the
- *   strip stays black, as for an older app at the default mode. Only a window that covers the
- *   screen and fits nothing itself is changed: that is the window Android would otherwise
- *   make ALWAYS. Mistake recorded (0.58.0 to 0.70.66): every app was let beside the camera,
- *   and apps that never expected the bar to go put their buttons behind it (Dr.Essence's
- *   report, 29 November). A cutout mode alone cannot keep an app built for Android 15 or
- *   newer below it: Android turns its mode into ALWAYS.
+ * - **Not in Camera area**: the window keeps its own mode. An app left at the default mode
+ *   stays below the camera and the strip is black, as Android does it; an app built for
+ *   Android 15+ is still drawn beside it by Android (a way for those apps is being designed).
  * Both are put back as they were when the bar comes back.
+ *
+ * Mistakes recorded:
+ * - 0.58.0 to 0.70.66: every app was let beside the camera, and apps that never expected the
+ *   bar to go put their buttons behind it (Dr.Essence's report, 29 November).
+ * - 0.70.67: to keep apps built for Android 15+ below the camera, their window was made to fit
+ *   the camera's strip (`fitInsetsTypes` = displayCutout). Only the app's side of Android was
+ *   read (framework.jar); the window manager's own check (services.jar, above) refuses it, and
+ *   every full-screen app left out of Camera area closed as it opened (Helium and IronFox,
+ *   Dr.Essence's log of 14:52). Taken out in 0.70.68.
  *
  * The OLED saver lives in System UI. It sends [ACTION_STATE] when it fades the bar out or
  * brings it back; apps accept it only from a sender holding the status bar permission (System
@@ -88,8 +90,7 @@ internal object FullScreenApps {
     const val SENDER_PERMISSION = "android.permission.STATUS_BAR_SERVICE"
 
     /** What a window was before the module hid its bar, to put back. */
-    private class Saved(val cutoutMode: Int, val behavior: Int, val fitTypes: Int,
-                        val fitSides: Int)
+    private class Saved(val cutoutMode: Int, val behavior: Int)
 
     private lateinit var store: ConfigStore
     private lateinit var pkg: String
@@ -178,7 +179,11 @@ internal object FullScreenApps {
         val config = store.get()
         val want = config.fullScreenApps.contains(pkg) && when (config.fullScreenMode) {
             Config.FULL_SCREEN_ALWAYS -> true
-            Config.FULL_SCREEN_SAVER -> faded
+            // Only while the saver may hide the bar at all (0.70.68). With its hiding set to
+            // Never, System UI never tells the apps the bar is back (StatusBarSaver.attach
+            // answers them only while it hides), so an app a previous System UI had told
+            // "hidden" kept its bar hidden until it was closed (Dr.Essence's log of 14:57).
+            Config.FULL_SCREEN_SAVER -> faded && config.statusBarHideMinutes >= 0
             else -> false
         }
         val window = activity.window ?: return
@@ -186,66 +191,34 @@ internal object FullScreenApps {
         if (!want && saved == null) return // not picked, or already as the app left it
         val controller = window.insetsController ?: return
         if (want) {
-            val kept = saved ?: window.attributes.let {
-                Saved(it.layoutInDisplayCutoutMode, controller.systemBarsBehavior,
-                    it.fitInsetsTypes, it.fitInsetsSides).also { s -> hidden[window] = s }
-            }
-            if (config.fullScreenCameraApps.contains(pkg)) besideCamera(window, kept)
-            else belowCamera(window, kept)
+            val kept = saved ?: Saved(window.attributes.layoutInDisplayCutoutMode,
+                controller.systemBarsBehavior).also { hidden[window] = it }
+            // In Camera area, a window left at the default mode draws beside the camera too;
+            // any other window keeps its own mode (see the class comment).
+            val camera = config.fullScreenCameraApps.contains(pkg)
+            val leftAtDefault =
+                kept.cutoutMode == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            setCutoutMode(window, if (camera && leftAtDefault) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            } else kept.cutoutMode)
             controller.systemBarsBehavior =
                 WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsets.Type.statusBars())
         } else if (saved != null) {
             hidden.remove(window)
-            layOut(window, saved.cutoutMode, saved.fitTypes, saved.fitSides)
+            setCutoutMode(window, saved.cutoutMode)
             controller.systemBarsBehavior = saved.behavior
             controller.show(WindowInsets.Type.statusBars())
         }
     }
 
-    /** Camera area: a window left at the default mode draws beside the camera too. */
-    private fun besideCamera(window: Window, saved: Saved) {
-        val mode = if (saved.cutoutMode ==
-            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT) {
-            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        } else saved.cutoutMode
-        layOut(window, mode, saved.fitTypes, saved.fitSides)
-    }
-
-    /**
-     * Not in Camera area: the window stays below the camera. A window that covers the screen
-     * and fits no insets itself (the one Android would make ALWAYS) fits the camera's strip;
-     * any other window keeps what it had, and Android already keeps it below the camera.
-     */
-    private fun belowCamera(window: Window, saved: Saved) {
+    /** Sets the window's cutout mode, laying the window out again only if it changes. */
+    private fun setCutoutMode(window: Window, mode: Int) {
         val attrs = window.attributes
-        val whole = attrs.width == ViewGroup.LayoutParams.MATCH_PARENT &&
-            attrs.height == ViewGroup.LayoutParams.MATCH_PARENT
-        if (whole && saved.fitTypes == 0 && saved.fitSides == 0) {
-            layOut(window, saved.cutoutMode, WindowInsets.Type.displayCutout(),
-                WindowInsets.Side.all())
-        } else {
-            layOut(window, saved.cutoutMode, saved.fitTypes, saved.fitSides)
+        if (attrs.layoutInDisplayCutoutMode != mode) {
+            attrs.layoutInDisplayCutoutMode = mode
+            window.attributes = attrs
         }
-    }
-
-    /** Sets what differs, and lays the window out again only if something did. */
-    private fun layOut(window: Window, cutoutMode: Int, fitTypes: Int, fitSides: Int) {
-        val attrs = window.attributes
-        var changed = false
-        if (attrs.layoutInDisplayCutoutMode != cutoutMode) {
-            attrs.layoutInDisplayCutoutMode = cutoutMode
-            changed = true
-        }
-        if (attrs.fitInsetsTypes != fitTypes) {
-            attrs.fitInsetsTypes = fitTypes
-            changed = true
-        }
-        if (attrs.fitInsetsSides != fitSides) {
-            attrs.fitInsetsSides = fitSides
-            changed = true
-        }
-        if (changed) window.attributes = attrs
     }
 
     private inline fun guarded(block: () -> Unit) {
