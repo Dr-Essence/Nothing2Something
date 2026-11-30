@@ -1,13 +1,13 @@
 #!/bin/bash
 # Run by .github/workflows/firmware-inspect.yml: unpacks one build and prints what is asked of
 # it to the job's log (the development session cannot reach the artifact storage).
-# Now (for 0.70.72: quick settings editing in landscape), fourth round: how much room
-# Nothing's editor sheet gets. QSTilesBottomSheetController.adjustBottomSheetHeight gives it the
-# drag layer's height below the quick settings footer, less two sizes read here
-# (nt_qs_panel_qs_to_edit_translation_*), plus the sheet's bottom inset. Also: the sheet's own
-# methods (QSTilesBottomSheet: its inset, measure and show), what moves the quick settings
-# panel when editing starts (notifyQSScrollerTranslation and who answers it), and which
-# layout holds System UI's Launcher3 drag layer.
+# Now (the landscape fingerprint, Dr.Essence's log of 30 November 22:42): how Nothing's two
+# sensor layers are made. In that log every landscape unlock failed when Nothing had created its
+# layers while the screen was already turned, and the two landscape unlocks on record that worked
+# (8 and 29 November) had them created in portrait. So: what NTUdfpsIlluminationController (the
+# dot that lights the sensor) and NTUdfpsDimLayerController (the dim around it) read when they
+# create and draw their layers (their display size, the sensor's place), where those values come
+# from, and who calls createSurface and showSurface, and when.
 set -e
 T=$1
 bash tools/firmware-collect.sh "$T" fw
@@ -24,10 +24,8 @@ dump() { # dump <jar or apk>... -> dexdump text of every classes*.dex in them
 APK=$(find fw -path '*com.android.systemui*' -name '*.apk' | head -1)
 echo "System UI: $APK"
 dump $(find fw -path '*com.android.systemui*' -name '*.apk') > systemui.txt
-"$AAPT2" dump resources "$APK" > res.txt
-python3 - "$APK" <<'PY'
-import re, subprocess, sys, os
-apk = sys.argv[1]
+python3 - <<'PY'
+import re
 head = re.compile(r"^\s*[0-9a-f]+:\s+\|\[[0-9a-f]+\] (\S+)\.([^.:]+):(\S+)\s*$")
 def methods(path):
     """Yields each method of a dexdump listing as [class, name, signature, lines]."""
@@ -56,16 +54,24 @@ def show(m, limit):
 def body(m):
     return " ".join(m[3])
 
+BIO = "com.nothing.systemui.biometrics."
+LAYERS = (BIO + "NTUdfpsIlluminationController", BIO + "NTUdfpsDimLayerController")
+LAYER_REFS = ("Lcom/nothing/systemui/biometrics/NTUdfpsIlluminationController;",
+              "Lcom/nothing/systemui/biometrics/NTUdfpsDimLayerController;")
+
 # One pass over the whole dump (it is too big to hold in memory): each method goes to the
 # sections that want it.
 SECTIONS = {
-    "sheet": lambda m, b: m[0] == "com.nothing.systemui.qs.QSTilesBottomSheet"
-        and not m[1].startswith("access$"),
-    "translation": lambda m, b: "notifyQSScrollerTranslation" in m[1]
-        or "QSScrollerTranslation" in b or "nt_qs_panel_qs_to_edit_translation" in b,
-    "draglayer": lambda m, b: "launcher3/dragndrop/DragLayer;" in b
-        and (m[0].startswith("com.android.systemui.qs.") or m[0].startswith("com.nothing.systemui.qs."))
-        and ("findViewById" in b or "inflate" in b or "getDragLayer" in b),
+    # 1. Every method of the two layer controllers, in full.
+    "layers": lambda m, b: m[0] in LAYERS or any(m[0].startswith(c + "$") for c in LAYERS),
+    # 2. Other biometrics classes about the dot, the dim or HBM (names and first lines).
+    "related": lambda m, b: m[0].startswith(BIO) and m[0] not in LAYERS
+        and not any(m[0].startswith(c + "$") for c in LAYERS)
+        and re.search(r"Illumination|DimLayer|Hbm|HBM|Dot", m[0]) is not None,
+    # 3. Who creates, shows, hides or updates the two layers, outside their own classes.
+    "callers": lambda m, b: m[0] not in LAYERS
+        and not any(m[0].startswith(c + "$") for c in LAYERS)
+        and any(r + "." in b for r in LAYER_REFS),  # dexdump writes Lcls;.method:
 }
 GOT = {k: [] for k in SECTIONS}
 for m in methods("systemui.txt"):
@@ -74,45 +80,34 @@ for m in methods("systemui.txt"):
         if want(m, b):
             GOT[k].append(m)
 
-print("== 1. The editor sheet's own methods (QSTilesBottomSheet)")
-for m in GOT["sheet"]:
-    show(m, 90)
-print("== 2. What moves the quick settings panel when editing starts")
-for m in GOT["translation"]:
-    show(m, 90)
-print("== 3. Quick settings code that reaches the Launcher3 drag layer")
-for m in GOT["draglayer"][:25]:
-    show(m, 50)
-res, entries, cur = {}, {}, None
-for line in open("res.txt", errors="replace"):
-    m = re.match(r"\s*resource (0x[0-9a-f]{8}) (\S+)", line)
-    if m:
-        cur = m.group(2)
-        res[m.group(1)] = cur
-        entries[cur] = []
-        continue
-    m = re.match(r"\s*\(([^)]*)\) (.*)", line)
-    if m and cur:
-        entries[cur].append((m.group(1), m.group(2).strip()))
-print("== 4. The editor's sizes")
-for name, vals in entries.items():
-    if re.search(r"(nt_qs_panel_qs_to_edit|qs_edit_mode|nt_qs_edit|bottom_sheet|qs_tiles_sheet"
-                 r"|nt_qs_tile_sheet|customize_tile|qs_customize)", name):
-        print("   ", name, [(cfg or "default", v[:60]) for cfg, v in vals])
-def resolve(text):
-    return re.sub(r"@(0x7f[0-9a-f]{6})", lambda m: "@" + res.get(m.group(1), m.group(1)), text)
-print("== 5. Layouts that hold the Launcher3 drag layer or the editor sheet")
-for name, vals in entries.items():
-    if not name.startswith("layout/"):
-        continue
-    for cfg, val in vals:
-        if "(file)" not in val:
-            continue
-        path = val.split("(file) ", 1)[1].split(" ")[0]
-        out = subprocess.run([os.environ["AAPT2"], "dump", "xmltree", "--file", path, apk],
-                             capture_output=True, text=True).stdout
-        if "launcher3.dragndrop.DragLayer" in out or "QSTilesBottomSheet" in out:
-            print("=" * 20, name, "(" + (cfg or "default") + ")", path)
-            for l in resolve(out).splitlines()[:140]:
-                print("   ", l[:220])
+print("== 1. The two sensor layer controllers, every method")
+for m in GOT["layers"]:
+    show(m, 260)
+print("== 2. Other biometrics classes about the dot, the dim or HBM")
+for m in GOT["related"][:60]:
+    show(m, 40)
+print("== 3. Calls into the two controllers from elsewhere")
+for m in GOT["callers"][:40]:
+    show(m, 140)
+
+# 4. The controllers' fields, from each class's header in the listing.
+print("== 4. The controllers' fields")
+want = {"L" + c.replace(".", "/") + ";" for c in LAYERS}
+printing = False
+with open("systemui.txt", errors="replace") as f:
+    for line in f:
+        if line.startswith("Class #"):
+            printing = False
+        m = re.match(r"\s*Class descriptor\s*:\s*'(\S+)'", line)
+        if m:
+            printing = m.group(1) in want
+            if printing:
+                print("=" * 20, m.group(1))
+        if printing:
+            if re.match(r"\s*(Direct|Virtual) methods", line):
+                printing = False
+                continue
+            s = line.rstrip()
+            if re.search(r"name\s*:|type\s*:|Instance fields|Static fields|Superclass|Interfaces", s):
+                print("   ", s.strip()[:200])
 PY
