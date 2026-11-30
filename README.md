@@ -449,14 +449,16 @@ every build* below; *Verified* means checked on the phone).
   orientation clause is taken out (retail mode and editing still hide it), and the editor now
   closes when the screen turns while it is open, either way, instead of for being in landscape:
   in portrait nothing changes. The editor is Nothing's own, unchanged; its sheet of tiles to add
-  takes the room under the quick settings footer (adjustBottomSheetHeight). In Dr.Essence's
-  recording the footer's page dots sit about 640 px down the 1080 px landscape screen, so the
-  sheet should get somewhat less than the lower 440 px (an estimate: Nothing also subtracts two
-  margins of its own). Each opening in landscape logs the sheet's real height
+  takes the room under the quick settings footer (adjustBottomSheetHeight), in the quick
+  settings column: its drag layer is the quick settings container (qs_panel.xml), and Nothing's
+  two margins in that sum are -7 dp and 0 (nt_qs_panel_qs_to_edit_translation_y_top and
+  _bottom, run 17), so the sheet also covers the footer's last 7 dp. In Dr.Essence's recording
+  the footer's page dots sit about 640 px down the 1080 px landscape screen, so the sheet should
+  get about 450 px (an estimate). Each opening in landscape logs the sheet's real height
   (systemui/QsEditLandscape.kt).
   **Checked:** builds with the real Xposed API (assembleRelease, lint included); the new hooks
   read back from the APK (dexdump); the phone's own code for each step (System UI, runs 14 to
-  16); the pill's place worked through on paper against LinearLayout's own layout rules, with
+  17); the pill's place worked through on paper against LinearLayout's own layout rules, with
   measures taken from the recording and the DebuG26 screenshot (first row 110 px, second row from
   70 px: the pill from 27 to 73 px, as in the mock-up). **Not
   checked:** on the phone; how roomy Nothing's editor is in landscape (the first test's log and
