@@ -332,20 +332,15 @@ every build* below; *Verified* means checked on the phone).
   Android's own limits, clears an old reading it cannot replace and logs every outcome. Which
   app switches auto-rotate is not known yet. Log of 20:26 on 0.70.70: four unlock checks, each
   logged with the phone held still and rotation 0 told; no auto-rotate switch in that log.
-  Found there too: two screen-on checks got no readings at all within 1 s and cleared the old
-  reading instead. EnforceDoze, installed on that phone, turns the sensors off while it forces
-  Doze (its setting Disable motion sensors, on by default: `dumpsys sensorservice restrict`, read
-  in its source), and Android then refuses sensors to everything but one allowed app, the
-  system included, until EnforceDoze lifts it as it leaves Doze (in the log: the screen on at
-  20:16:42.5, Doze forced until 20:16:46.5, after the unlock). While it lasts, Android's own
-  rotation sensor is silent too. 0.70.71 logs a refusal of the accelerometer at once (test F9).
-  Log of 11:30 (30 November) on 0.70.72: 14 unlock checks, each logged (rotation 0 told 6 times,
-  the sensor's own report kept twice, the old reading cleared 6 times: lying flat or turning);
-  the screen-on check got 0 readings in 38 of 39 wakes, and Android never refused the
-  accelerometer, so EnforceDoze's restriction does not explain those: most of them were short
-  wakes (the screen off again within about 1.5 s, at 07:05, 07:10 and 07:15 one every 5 minutes).
-  Their cause is not known yet; the check then clears the old reading, as Android does when it
-  starts the sensor. Needs: tests F13 and F17.
+  Found there too, and in the log of 11:30 (30 November, 0.70.72: 38 of 39 wakes): at screen-on
+  the check gets no readings within 1 s and clears the old reading instead. Cause: Dr.Essence has
+  EnforceDoze turn the sensors off whenever the screen is off (2026-11-30), and they come back
+  only after the screen is on, so every unlock check a moment later got its readings (14 in that
+  log: rotation 0 told 6 times, the sensor's own report kept twice, the old reading cleared 6
+  times, lying flat or turning). While they are off, Android's own rotation sensor is silent too.
+  Android accepts the module's accelerometer request then and sends nothing (it never refused it
+  in that log), so 0.70.71's line for a refused accelerometer (test F9) does not show for this.
+  Needs: tests F13 and F17.
 - **New in 0.70.70, not yet tested on the phone: the OLED saver's settings apply at once**
   (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System UI is still
   needed. Needs: test G20.
