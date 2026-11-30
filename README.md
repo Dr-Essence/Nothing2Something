@@ -414,15 +414,21 @@ every build* below; *Verified* means checked on the phone).
   folders, both orientations; landscape lock screen and AOD). They come from alpha builds and
   will be retaken for the public release.
 - **Fingerprint on the turned lock screen and always-on display: fails at times, cause not
-  found.** Failing (DebuG24 and the module log, 04:15 to 04:22): in landscape the touch panel's
-  firmware reported no finger on the sensor (`KEY_GESTURE_FOD`), and each session ended
-  cancelled; every unlock then came in portrait. Working (LSPosed log at 04:49 to 04:50): every
-  finger the panel reported unlocked, in both landscape sides, on the always-on display and the
-  lock screen (one took 1.1 s instead of about 0.25 s). Ruled out: Nothing's edge mode
-  (`NtWindowManagerService.updateRotation`, `sys.touch.edge_mode.enable`): it was turned on
-  at every landscape turn in the working period too. Needs: a debug report (or LSPosed log)
-  started within a minute or two of a failure, so the system log still covers it, and what
-  the failure looked like (no reaction, "not recognised", or slow).
+  found.** Two failures are on record. *No reaction* (DebuG24, 8 November, 04:15 to 04:22): the
+  touch panel's firmware reported no finger on the sensor (`KEY_GESTURE_FOD`). *Not recognised*
+  (LSPosed log of 30 November, 0.70.72, 22:38 with the sensor on the right and 22:42 on the
+  left): every touch was lit and read as in a working unlock (HBM on, "UI ready", image quality
+  11 to 16 in the sensor's own log, against 12 to 16 when unlocking), but none matched an
+  enrolled finger, and both sessions ended in a lockout. Working: 8 November 04:20 and 29
+  November 10:42, one per side, each at the first touch (the 29 November recording shows
+  Nothing's light dot on the sensor), and the LSPosed log of 8 November 04:49 to 04:50 (both
+  sides, always-on display too). In the two working unlocks the lock screen first showed in
+  portrait and was then turned; in both failing sessions it came up already turned. Nothing's
+  two sensor layers do not depend on the rotation (read in System UI: both are portrait-sized,
+  and the dot is drawn at the overlay's unturned sensor rectangle). Ruled out: Nothing's edge
+  mode (`sys.touch.edge_mode.enable`), on at every landscape turn in the working period too.
+  Needs: test F11 both ways with a debug report running; its recording shows where the light
+  dot lands (Nothing leaves the dot in screenshots).
 
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
