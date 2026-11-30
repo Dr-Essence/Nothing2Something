@@ -1,5 +1,17 @@
 # Hook check on every Nothing OS build (2026-11-14)
 
+**Run 4 (2026-11-30, 0.70.72, run 46326083237):** 237 builds, 1267 references each. Per Nothing
+OS version: 4.1, 50 builds, 0 breaks; 5.0, 13 builds, 54; 4.0: 0 from February 2026 on, 24 to 26
+before (unchanged); 3.5, 40; 3.0 to 3.2, 46 (both unchanged); 2.5 and 2.6, 109 to 111; 2.0, 146;
+1.5, 157. 0.70.72's new references: the pill beside the clock (systemui/DualStatusBarPill.kt:
+`LinearLayout.onMeasure` and the pill's ids) breaks on no build; quick settings editing in
+landscape (systemui/QsEditLandscape.kt) is complete on every 3.x, 4.0 and 4.1 build.
+`QSFooterViewController`, its `mQsPanelController` and `NTQSCustomizerController`'s and
+`QSTilesBottomSheetController`'s classes are missing on 5.0 (13 builds), where quick settings is
+left out by design; the two classes also on 2.5 and 2.6 (23 builds); `shouldHideEditButton`,
+`hideIfNeeded` and `adjustBottomSheetHeight` on 5.0 and 1.5 to 2.6 (81); `mRetailModeInteractor`
+on 5.0, 1.5 and 2.0 (31).
+
 **Run 3 (2026-11-29, 0.70.71, run 46302600318):** 237 builds (all could be downloaded), 1252
 references each. Per Nothing OS version: 4.1, 50 builds, 0 breaks; 5.0, 13 builds, 48; 4.0, 31
 builds: 0 from February 2026 on, 24 to 26 before (unchanged); 3.5, 40; 3.0 to 3.2, 46; 2.5 and
