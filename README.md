@@ -157,8 +157,8 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
-| 0.70.72 | The pill beside the clock on the dual status bar; quick settings editable in landscape | Not tested yet |
-| 0.70.71 | The tile editor's list stays under its label; Green quick settings and Amber dashboard tiles apply at once | Not tested yet |
+| 0.70.72 | The pill beside the clock on the dual status bar; quick settings editable in landscape | Log of 11:30 (30 November): the editor opened in landscape, its sheet 352 px of the 888 px quick settings column; no error from the pill (its look not yet reported) |
+| 0.70.71 | The tile editor's list stays under its label; Green quick settings and Amber dashboard tiles apply at once | Log of 11:30 (30 November): each of 5 colour changes applied to all 19 tiles at once; the screen-on wake check was never refused (see Pending) |
 | 0.70.70 | Always keeps apps left out of Camera area below the camera; no turn to an old rotation after unlocking; the OLED saver's settings apply at once | Log of 20:26: the bar's icons kept faded each time Helium came to the front (10 times); every unlock check logged, rotation 0 told; two screen-on checks found no readings (EnforceDoze, see Pending). The look and G20 not yet reported |
 | 0.70.69 | Apps left out of Camera area keep their place under the bar in portrait | Reported (log of 17:12): with Always, apps left out of Camera area still drew beside the camera; the unlock turn came back (a second cause, fix in 0.70.70) |
 | 0.70.68 | Full-screen apps no longer close; the saver's Never keeps their bar | Not tested yet |
@@ -288,9 +288,10 @@ every build* below; *Verified* means checked on the phone).
   settings or Amber dashboard tiles on, the tile editor's list scrolled over its label** (screen
   recording of 20:57). The module's glow had opened the clipping of the container that keeps
   the list inside its bounds. Needs: test G21.
-- **New in 0.70.71, not yet tested on the phone: Green quick settings and Amber dashboard tiles
-  apply at once** (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System
-  UI is still needed. Needs: test G22.
+- **New in 0.70.71: Green quick settings and Amber dashboard tiles apply at once** (asked by
+  Dr.Essence, 2026-11-29); with the old Xposed API a restart of System UI is still needed. Log of
+  11:30 (30 November): each of 5 changes (off, green, amber, off, off) applied to all 19 tiles at
+  once. Needs: the look reported (test G22).
 - **Fix in 0.70.72, not yet confirmed (reported 2026-11-29, CMF Phone 1): with Dual status bar
   on, the pill of a timer, a recording or a call was too tall and reached the second row**, the
   clock vanished while it showed and the second row moved 7 px down (screen recording of 20:57).
@@ -299,8 +300,9 @@ every build* below; *Verified* means checked on the phone).
   mock-up, chosen by Dr.Essence). Needs: test G23.
 - **New in 0.70.72, not yet tested on the phone: quick settings editable in landscape** (asked by
   Dr.Essence on 2026-11-29 as a fix for a gap in Nothing's own System UI). Nothing's editor is
-  unchanged; how roomy it is in landscape is logged at each opening. Needs: test G24, with a
-  screen recording of the editor in landscape.
+  unchanged; how roomy it is in landscape is logged at each opening. Log of 11:30 (30 November):
+  opened once in landscape, its sheet 352 px of the 888 px quick settings column. Needs: test
+  G24, with a screen recording of the editor in landscape.
 - **Fix in 0.70.68, not yet confirmed (reported 2026-11-29, CMF Phone 1): in 0.70.67 every
   full-screen app left out of Camera area closed as it opened** (Helium three times, IronFox
   once, log of 14:52): Android's window manager refuses the window setting 0.70.67 used
@@ -336,8 +338,14 @@ every build* below; *Verified* means checked on the phone).
   in its source), and Android then refuses sensors to everything but one allowed app, the
   system included, until EnforceDoze lifts it as it leaves Doze (in the log: the screen on at
   20:16:42.5, Doze forced until 20:16:46.5, after the unlock). While it lasts, Android's own
-  rotation sensor is silent too. Since 0.70.71 the check logs such a refusal at once (test F9).
-  Needs: tests F13 and F17.
+  rotation sensor is silent too. 0.70.71 logs a refusal of the accelerometer at once (test F9).
+  Log of 11:30 (30 November) on 0.70.72: 14 unlock checks, each logged (rotation 0 told 6 times,
+  the sensor's own report kept twice, the old reading cleared 6 times: lying flat or turning);
+  the screen-on check got 0 readings in 38 of 39 wakes, and Android never refused the
+  accelerometer, so EnforceDoze's restriction does not explain those: most of them were short
+  wakes (the screen off again within about 1.5 s, at 07:05, 07:10 and 07:15 one every 5 minutes).
+  Their cause is not known yet; the check then clears the old reading, as Android does when it
+  starts the sensor. Needs: tests F13 and F17.
 - **New in 0.70.70, not yet tested on the phone: the OLED saver's settings apply at once**
   (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System UI is still
   needed. Needs: test G20.
