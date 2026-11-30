@@ -183,14 +183,12 @@ CI builds stay available to them.
 
 # Reminders for Dr.Essence (raise each one when its moment comes)
 
-- **Message the Phone (2) tester (asked 2026-11-28).** Once the two bugs reported on
-  2026-11-28 are fixed (the PIN screen ignoring touches after a power-button wake, test F12;
-  unlocking turning the screen to landscape and back, test F13), remind Dr.Essence to send the
-  tester one message: the CI build to install (Backup → Export first) and the tests to run.
-  F11 (fingerprint in portrait, then turned, with Lock screen rotation (test) on), H7 (one
-  memory text in Recents), M4 (Hook health on Vector after a reboot), G10 (OLED saver with his
-  standby clock app), and F12 / F13 if he uses those settings; plus the two open questions:
-  a screenshot of the drawer with Glass drawer background on (his screenshot of 28 November
-  shows the drawer with it off: his report's settings have it off and the drawer panel is one
-  flat grey; his glass folders and glass search bar work), and the number that
-  `logcat -d | wc -l` prints in a root shell (a count only).
+- **The Phone (2) tester's results (message sent 2026-11-30).** Dr.Essence sent him 0.70.72
+  (CI run 509) by email, with a note on Instagram, asking for: F11 (fingerprint in portrait,
+  then turned, with Lock screen rotation (test) on; a debug report at once if the turned unlock
+  fails), H7 (one memory text in Recents), M4 (Hook health on Vector after a reboot), G10 (OLED
+  saver with his standby clock app), F12 / F13 if he uses those settings, a screenshot of the
+  drawer with Glass drawer background on (his screenshot of 28 November shows it off), and the
+  number that `logcat -d | wc -l` prints in a root shell. When his results arrive, look at
+  everything he sends, then record them in the README (Builds row, Pending items, the Testing
+  section for the Phone (2)) and in TEST_PLAN where they settle a test. His logs stay private.
