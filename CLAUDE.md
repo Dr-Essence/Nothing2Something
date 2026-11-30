@@ -190,5 +190,7 @@ CI builds stay available to them.
   F11 (fingerprint in portrait, then turned, with Lock screen rotation (test) on), H7 (one
   memory text in Recents), M4 (Hook health on Vector after a reboot), G10 (OLED saver with his
   standby clock app), and F12 / F13 if he uses those settings; plus the two open questions:
-  whether he tried Glass drawer background and how the drawer looked, and the number that
+  a screenshot of the drawer with Glass drawer background on (his screenshot of 28 November
+  shows the drawer with it off: his report's settings have it off and the drawer panel is one
+  flat grey; his glass folders and glass search bar work), and the number that
   `logcat -d | wc -l` prints in a root shell (a count only).
