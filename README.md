@@ -157,7 +157,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
-| 0.70.73 | The fingerprint animation stays on the sensor when the phone is locked and woken sideways | Log of 19:06 (1 December, EnforceDoze off): no module errors; the fingerprint unlocked at the first touch in portrait and turned both ways, each time locked upright and turned after; locked sideways (F18) not in that log yet |
+| 0.70.73 | The fingerprint animation stays on the sensor when the phone is locked and woken sideways | Verified (F18), log of 19:22 (1 December, EnforceDoze off): locked sideways three times, both sides, the overlay laid out turned as the phone went to sleep, each unlock at the first touch; log of 19:06: portrait and turned after an upright lock, no module errors |
 | 0.70.72 | The pill beside the clock on the dual status bar; quick settings editable in landscape | Log of 11:30 (30 November): the editor opened in landscape, its sheet 352 px of the 888 px quick settings column; no error from the pill (its look not yet reported) |
 | 0.70.71 | The tile editor's list stays under its label; Green quick settings and Amber dashboard tiles apply at once | Log of 11:30 (30 November): each of 5 colour changes applied to all 19 tiles at once; the screen-on wake check was never refused (see Pending) |
 | 0.70.70 | Always keeps apps left out of Camera area below the camera; no turn to an old rotation after unlocking; the OLED saver's settings apply at once | Log of 20:26: the bar's icons kept faded each time Helium came to the front (10 times); every unlock check logged, rotation 0 told; two screen-on checks found no readings (EnforceDoze, see Pending). The look and G20 not yet reported |
@@ -285,12 +285,6 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
-- **Fix in 0.70.73, not yet confirmed (reported 2026-11-30, CMF Phone 1): the fingerprint
-  animation showed away from the sensor** when the phone was locked and woken while held
-  sideways, with Lock screen rotation (test) on (LSPosed log of 22:38: in the lower left of the
-  screen, the sensor on the right). Nothing laid its sensor overlay out upright while the phone
-  went to sleep, and the module had kept that part of Nothing's rule; the overlay now turns
-  while going to sleep too. Needs: test F18.
 - **Fix in 0.70.71, not yet confirmed (reported 2026-11-29, CMF Phone 1): with Green quick
   settings or Amber dashboard tiles on, the tile editor's list scrolled over its label** (screen
   recording of 20:57). The module's glow had opened the clipping of the container that keeps
@@ -435,28 +429,23 @@ every build* below; *Verified* means checked on the phone).
 - **README pictures:** all views are in (home, app drawer with emoji covers and with normal
   folders, both orientations; landscape lock screen and AOD). They come from alpha builds and
   will be retaken for the public release.
-- **Fingerprint on the turned lock screen and always-on display: fails at times, cause not
-  found.** Two failures are on record. *No reaction* (DebuG24, 8 November, 04:15 to 04:22): the
-  touch panel's firmware reported no finger on the sensor (`KEY_GESTURE_FOD`). *Not recognised*
-  (LSPosed log of 30 November, 0.70.72, 22:38 with the sensor on the right and 22:42 on the
-  left): every touch was lit and read as in a working unlock (HBM on, "UI ready", image quality
-  11 to 16 in the sensor's own log, against 12 to 16 when unlocking), but none matched an
-  enrolled finger, and both sessions ended in a lockout. Working: 8 November 04:20 and 29
-  November 10:42, one per side, each at the first touch (the 29 November recording shows
-  Nothing's light dot on the sensor), and the LSPosed log of 8 November 04:49 to 04:50 (both
-  sides, always-on display too), and 1 December 19:05 (0.70.73), both sides at the first touch.
-  In every working unlock the lock screen first showed in portrait and was then turned; in both
-  failing sessions it came up already turned. Found with Dr.Essence's note that EnforceDoze was
-  on during the failures and off on 1 December: every fingerprint failure in the logs of 8 to
-  30 November and 1 December (24: 15 in portrait, 9 turned) came after a screen-on check that
-  got no sensor readings (EnforceDoze turning the sensors off while the screen is off); with the
-  sensors reading, 25 of 25 unlocks worked (4 turned). Both differences go together in these
-  logs, so neither is proven yet. Nothing's two sensor layers do not depend on the rotation
-  (read in System UI: both are portrait-sized, and the dot is drawn at the overlay's unturned
-  sensor rectangle). Ruled out: Nothing's edge mode (`sys.touch.edge_mode.enable`), on at every
-  landscape turn in the working period too. Needs: with EnforceDoze off, the lock screen woken
-  already turned (test F18); then, if possible, a few unlocks with it on again, to see whether
-  it brings the failures back.
+- **Fingerprint not recognised at times while EnforceDoze has the sensors off, in portrait and
+  turned; cause not proven.** *Not recognised* (LSPosed log of 30 November, 0.70.72, 22:38 with
+  the sensor on the right, 22:42 on the left): every touch was lit and read as in a working
+  unlock (HBM on, "UI ready", image quality 11 to 16 in the sensor's own log, against 12 to 16
+  when unlocking), but none matched an enrolled finger, and both sessions ended in a lockout. In
+  the logs of 8 November to 1 December, all 24 failures (15 in portrait, 9 turned) came after a
+  screen-on check that got no sensor readings: EnforceDoze turning the sensors off while the
+  screen is off (Dr.Essence: on during the failures). With the sensors reading, or on 8 November
+  before that setting, 28 of 28 unlocks worked, 7 of them turned; among them, on 0.70.73 with
+  EnforceDoze off, the lock screen woken already turned three times, both sides (log of 19:22,
+  1 December), the case of both failing sessions. So the turned lock screen itself works. How
+  EnforceDoze would stop a match is not known: it switches off Android's motion sensors, and the
+  fingerprint reader is a separate device. An older failure, *no reaction* (DebuG24, 8 November,
+  04:15 to 04:22: the touch panel's firmware reported no finger, `KEY_GESTURE_FOD`), has not been
+  seen since. Ruled out: Nothing's edge mode (`sys.touch.edge_mode.enable`). Needs: a few
+  unlocks with EnforceDoze's sensors-off on again, in portrait and turned, and a log saved within
+  minutes, to see whether it brings the failures back.
 
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
