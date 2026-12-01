@@ -1,13 +1,12 @@
 #!/bin/bash
 # Run by .github/workflows/firmware-inspect.yml: unpacks one build and prints what is asked of
 # it to the job's log (the development session cannot reach the artifact storage).
-# Now (the glass drawer, a Phone (2) tester's recording of 1 December): with Glass drawer look
-# "Nothing OS 5 frosted" the drawer showed black around its cards. In the module's code that
-# black can only be Nothing's opaque scrim colour (set for the frosted look) drawn without the
-# glass, when the scrim's "is the drawer open" check (DrawerGlass.drawerShown: the scrim view's
-# context, its getStateManager, state ALL_APPS) answers no. This round prints Nothing's
-# ScrimView, who sets its colour and with which context it is made, the states' scrim colours,
-# and the state manager's getters, in the CMF Phone 1's launcher (same Nothing OS 4.1).
+# Now (DebuG27, 1 December): a turn of the home screen while a folder was open left the home
+# screen invisible until the next state change. Nothing's launcher logged "onSaveInstanceState:
+# force change Folder to NORMAL state" and started its state transition to Normal, which never
+# ended. This round prints the code that logs that line, Nothing's Folder state, and how the
+# launcher applies a state after a turn (StateManager, Launcher's configuration and device
+# profile changes), in the CMF Phone 1's launcher.
 set -e
 T=$1
 bash tools/firmware-collect.sh "$T" fw
@@ -55,27 +54,23 @@ def show(m, limit):
 def body(m):
     return " ".join(m[3])
 
-SCRIM = "com.android.launcher3.views.ScrimView"
-SCRIM_REF = "Lcom/android/launcher3/views/ScrimView;"
 STATES = "com.android.launcher3.statemanager.StateManager"
-LAUNCHERS = ("com.android.launcher3.Launcher", "com.android.launcher3.uioverrides.QuickstepLauncher",
-             "com.android.searchlauncher.SearchLauncher")
+LAUNCHER = "com.android.launcher3.Launcher"
 
 # One pass over the whole dump (it is too big to hold in memory): each method goes to the
 # sections that want it.
 SECTIONS = {
-    # 1. Nothing's ScrimView, every method.
-    "scrim": lambda m, b: m[0] == SCRIM or m[0].startswith(SCRIM + "$"),
-    # 2. Code elsewhere that sets the scrim's colour or makes a ScrimView.
-    "callers": lambda m, b: not m[0].startswith(SCRIM) and SCRIM_REF in b
-        and re.search(r"setBackgroundColor|setViewBackgroundColor|getWorkspaceScrimColor|new-instance [^,]+, " + re.escape(SCRIM_REF), b) is not None,
-    # 3. Each state's scrim colour.
-    "colours": lambda m, b: m[1] == "getWorkspaceScrimColor",
-    # 4. The state manager's getters drawerShown calls.
-    "manager": lambda m, b: m[0] == STATES and m[1] in ("getState", "getCurrentStableState", "goToState"),
-    # 5. How the launcher's views are made (the ScrimView's context).
-    "launcher": lambda m, b: m[0] in LAUNCHERS
-        and re.search(r"^(setupViews|inflateRootView|onCreate|getStateManager|getScrimView)$", m[1]) is not None,
+    # 1. The code that logs the forced change, in full.
+    "force": lambda m, b: "force change" in b or "Folder to NORMAL" in b,
+    # 2. Nothing's Folder state: any LauncherState subclass named for folders, every method.
+    "folderstate": lambda m, b: re.search(r"states?\.[A-Za-z]*Folder[A-Za-z]*State|FolderState", m[0]) is not None,
+    # 3. How a state is applied and a transition ends.
+    "manager": lambda m, b: m[0] == STATES and re.search(r"^(reapplyState|cancelAnimation|goToState|onStateTransitionEnd|onStateTransitionStart|createAnimationToNewWorkspace|setRestState|moveToRestState)$", m[1]) is not None,
+    # 4. The launcher's configuration and device profile changes, and its save.
+    "launcher": lambda m, b: m[0] in (LAUNCHER, "com.android.launcher3.uioverrides.QuickstepLauncher")
+        and re.search(r"^(onSaveInstanceState|onConfigurationChanged|reapplyUi|onDeviceProfileChanged|onIdpChanged|onDeviceProfileInitiated|onHandleConfigurationChanged|onInitialBindComplete|finishBindingItems|startBinding)$", m[1]) is not None,
+    # 5. Where Folder becomes a launcher state (its static field and who reads it).
+    "folderfield": lambda m, b: m[0] == "com.android.launcher3.LauncherState" and m[1] == "<clinit>",
 }
 GOT = {k: [] for k in SECTIONS}
 for m in methods("launcher.txt"):
@@ -84,28 +79,19 @@ for m in methods("launcher.txt"):
         if want(m, b):
             GOT[k].append(m)
 
-print("== 1. ScrimView")
-for m in GOT["scrim"]:
-    show(m, 80)
-print("== 2. Who sets the scrim's colour, who makes one")
-for m in GOT["callers"][:30]:
+print("== 1. The forced change to Normal")
+for m in GOT["force"]:
+    show(m, 160)
+print("== 2. Nothing's Folder state")
+for m in GOT["folderstate"][:30]:
     show(m, 60)
-print("== 3. Each state's scrim colour")
-for m in GOT["colours"]:
-    show(m, 30)
-print("== 4. StateManager getters")
+print("== 3. StateManager: applying a state, ending a transition")
 for m in GOT["manager"]:
-    show(m, 25)
-print("== 5. The launcher's views: setupViews, inflateRootView, onCreate, getScrimView")
-for m in GOT["launcher"]:
     show(m, 140)
-print("== 6. Layouts that hold a ScrimView")
-res = subprocess.run([os.environ["AAPT2"], "dump", "resources", apk], capture_output=True, text=True).stdout
-for name, path in re.findall(r"resource 0x[0-9a-f]{8} (layout/\S+)\n\s*\([^)]*\) \(file\) (\S+)", res):
-    out = subprocess.run([os.environ["AAPT2"], "dump", "xmltree", "--file", path, apk],
-                         capture_output=True, text=True).stdout
-    if "ScrimView" in out:
-        print("=" * 20, name, path)
-        for l in out.splitlines()[:60]:
-            print("   ", l[:200])
+print("== 4. Launcher: save, configuration and device profile changes, binding")
+for m in GOT["launcher"]:
+    show(m, 160)
+print("== 5. LauncherState's states")
+for m in GOT["folderfield"]:
+    show(m, 120)
 PY
