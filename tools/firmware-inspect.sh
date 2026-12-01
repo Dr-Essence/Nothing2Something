@@ -1,12 +1,11 @@
 #!/bin/bash
 # Run by .github/workflows/firmware-inspect.yml: unpacks one build and prints what is asked of
 # it to the job's log (the development session cannot reach the artifact storage).
-# Now (DebuG27, 1 December): a turn of the home screen while a folder was open left the home
-# screen invisible until the next state change. Nothing's launcher logged "onSaveInstanceState:
-# force change Folder to NORMAL state" and started its state transition to Normal, which never
-# ended. This round prints the code that logs that line, Nothing's Folder state, and how the
-# launcher applies a state after a turn (StateManager, Launcher's configuration and device
-# profile changes), in the CMF Phone 1's launcher.
+# Now (DebuG27, 1 December, second round): after a turn with a folder open, Nothing's launcher
+# started its state transition to Normal (the folder closing, from onSaveInstanceState) and
+# never ended it; the folder itself left the drag layer 213 ms later. This round prints Nothing's
+# Folder state (pa.b), the code that enters and leaves it, how the folder's close drives the
+# state, what the rebind's startBinding closes, and who cancels a state animation.
 set -e
 T=$1
 bash tools/firmware-collect.sh "$T" fw
@@ -55,43 +54,91 @@ def body(m):
     return " ".join(m[3])
 
 STATES = "com.android.launcher3.statemanager.StateManager"
-LAUNCHER = "com.android.launcher3.Launcher"
+FOLDER = "com.android.launcher3.folder.Folder"
+FLOAT = "com.android.launcher3.AbstractFloatingView"
 
 # One pass over the whole dump (it is too big to hold in memory): each method goes to the
 # sections that want it.
 SECTIONS = {
-    # 1. The code that logs the forced change, in full.
-    "force": lambda m, b: "force change" in b or "Folder to NORMAL" in b,
-    # 2. Nothing's Folder state: any LauncherState subclass named for folders, every method.
-    "folderstate": lambda m, b: re.search(r"states?\.[A-Za-z]*Folder[A-Za-z]*State|FolderState", m[0]) is not None,
-    # 3. How a state is applied and a transition ends.
-    "manager": lambda m, b: m[0] == STATES and re.search(r"^(reapplyState|cancelAnimation|goToState|onStateTransitionEnd|onStateTransitionStart|createAnimationToNewWorkspace|setRestState|moveToRestState)$", m[1]) is not None,
-    # 4. The launcher's configuration and device profile changes, and its save.
-    "launcher": lambda m, b: m[0] in (LAUNCHER, "com.android.launcher3.uioverrides.QuickstepLauncher")
-        and re.search(r"^(onSaveInstanceState|onConfigurationChanged|reapplyUi|onDeviceProfileChanged|onIdpChanged|onDeviceProfileInitiated|onHandleConfigurationChanged|onInitialBindComplete|finishBindingItems|startBinding)$", m[1]) is not None,
-    # 5. Where Folder becomes a launcher state (its static field and who reads it).
-    "folderfield": lambda m, b: m[0] == "com.android.launcher3.LauncherState" and m[1] == "<clinit>",
+    # 1. Nothing's Folder states (FOLDER_STATE is pa.b, FOLDER_SPRING_LOADED is pa.a), every method.
+    "folderstate": lambda m, b: m[0] in ("pa.b", "pa.a"),
+    # 2. Every method that reads FOLDER_STATE: where the launcher enters and leaves it.
+    "folderusers": lambda m, b: "LauncherState;.FOLDER_STATE:" in b and m[0] != "com.android.launcher3.LauncherState",
+    # 3. The folder's close: Folder's close steps, and any folder method that changes the state.
+    "folderclose": lambda m, b: (m[0] == FOLDER and re.search(r"^(close|handleClose|animateClosed|closeComplete|onDetachedFromWindow|startAnimation)$", m[1]) is not None)
+        or (m[0].startswith(FOLDER) and ("StateManager;.goToState" in b or "createAnimationToNewWorkspace" in b or "closeComplete" in b)),
+    # 4. The rebind's first and last steps (what startBinding closes and resets).
+    "binding": lambda m, b: m[0] in ("com.android.launcher3.ModelCallbacks", "com.nothing.launcher.NTLauncher")
+        and m[1] in ("startBinding", "finishBindingItems", "onInitialBindComplete"),
+    # 5. Closing floating views (the folder is one), and the drag layer's log of a removed one.
+    "floating": lambda m, b: (m[0] == FLOAT and m[1] in ("closeOpenViews", "closeAllOpenViewsExcept", "closeAllOpenViews", "closeOpenContainer"))
+        or "FloatingView isAdd" in b,
+    # 6. A state animation's start and end, and who cancels it.
+    "animated": lambda m, b: m[0].startswith("com.android.launcher3.statemanager.")
+        and (m[1] in ("goToStateAnimated", "createAnimationToNewWorkspaceInternal", "createStateAnimationListener", "reset")
+             or "StateManager;.onStateTransitionStart" in b or "StateManager;.onStateTransitionEnd" in b),
+}
+# Callers only (class and method names), for the calls that can end or cut a state animation.
+CALLS = {
+    "StateManager.cancelAnimation": "StateManager;.cancelAnimation:",
+    "StateManager.reapplyState(Z)": "StateManager;.reapplyState:(Z)",
+    "StateManager$AnimationState.reset": "StateManager$AnimationState;.reset:",
+    "Folder.close / closeComplete": "folder/Folder;.close",
+    "LauncherState.FLAG_HIDE_WORKSPACE": "LauncherState;.FLAG_HIDE_WORKSPACE:",
 }
 GOT = {k: [] for k in SECTIONS}
+CALLERS = {k: [] for k in CALLS}
 for m in methods("launcher.txt"):
     b = body(m)
     for k, want in SECTIONS.items():
         if want(m, b):
             GOT[k].append(m)
+    for k, needle in CALLS.items():
+        if needle in b:
+            CALLERS[k].append(m[0] + "." + m[1] + ":" + m[2])
 
-print("== 1. The forced change to Normal")
-for m in GOT["force"]:
-    show(m, 160)
-print("== 2. Nothing's Folder state")
-for m in GOT["folderstate"][:30]:
+# The floating view types are constants (static final ints): read them from the class header,
+# where dexdump writes each static field's name and then its value.
+print("== 0. AbstractFloatingView's types")
+cls = name = None
+with open("launcher.txt", errors="replace") as f:
+    for line in f:
+        c = re.search(r"Class descriptor\s*:\s*'L([^;]+);'", line)
+        if c:
+            cls, name = c.group(1).replace("/", "."), None
+            continue
+        if cls != FLOAT:
+            continue
+        n = re.search(r"^\s*name\s*:\s*'([^']+)'", line)
+        if n:
+            name = n.group(1)
+            continue
+        v = re.search(r"^\s*value\s*:\s*(.+)$", line)
+        if v and name:
+            print("   ", name, "=", v.group(1)[:80])
+            name = None
+
+print("== 1. Nothing's Folder states (pa.b, pa.a)")
+for m in GOT["folderstate"]:
     show(m, 60)
-print("== 3. StateManager: applying a state, ending a transition")
-for m in GOT["manager"]:
+print("== 2. Who reads FOLDER_STATE")
+for m in GOT["folderusers"][:40]:
+    show(m, 110)
+print("== 3. The folder's close")
+for m in GOT["folderclose"][:30]:
+    show(m, 130)
+print("== 4. The rebind's start and end")
+for m in GOT["binding"]:
     show(m, 140)
-print("== 4. Launcher: save, configuration and device profile changes, binding")
-for m in GOT["launcher"]:
-    show(m, 160)
-print("== 5. LauncherState's states")
-for m in GOT["folderfield"]:
-    show(m, 120)
+print("== 5. Closing floating views")
+for m in GOT["floating"]:
+    show(m, 90)
+print("== 6. A state animation: start, end, reset")
+for m in GOT["animated"][:20]:
+    show(m, 90)
+print("== 7. Callers")
+for k, names in CALLERS.items():
+    print("--", k, f"({len(names)})")
+    for n in names[:60]:
+        print("   ", n[:200])
 PY
