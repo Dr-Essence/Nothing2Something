@@ -1,5 +1,20 @@
 # Hook check on every Nothing OS build (2026-11-14)
 
+**Run 5 (2026-12-01, 0.70.74, run 46746038074; run 6, 46759193004, for 8 of its builds):** 237
+builds, 1269 references each. GitHub's server failed to send 8 builds in run 5 (HTTP 500), and
+run 6 checked those 8 alone. Per Nothing OS version: 4.1, 50 builds, 0 breaks; 5.0, 13 builds,
+54; 4.0: 0 from February 2026 on, 24 to 26 before; 3.5, 40; 3.0 to 3.2, 46; 2.5 and 2.6, 109 to
+111 (all unchanged); 2.0, 147; 1.5, 158. 0.70.74's new references (launcher/TurnFolderClose.kt:
+`AbstractFloatingView`, its `closeOpenViews`, and `Launcher.onHandleConfigurationChanged`) break
+on no build from 2.5 on. `Launcher.onHandleConfigurationChanged`, which launcher/Launcher.java
+already hooks (the lifecycle after a turn), is missing on 1.5 and 2.0 (18 builds) as before:
+that is the one more break there. 0.70.73 removed two names from systemui/LockScreenTurn.java
+(`keyguardUpdateMonitor`, `isGoingToSleep`), which broke on no build. The two runs' summary file
+could not be downloaded in the development session (its storage host is not reachable there):
+these results are each build's count from the job logs, compared with run 4's list of names.
+Every build's count matches: 2 more references checked, and its breaks unchanged except one more
+on each 1.5 and 2.0 build.
+
 **Run 4 (2026-11-30, 0.70.72, run 46326083237):** 237 builds, 1267 references each. Per Nothing
 OS version: 4.1, 50 builds, 0 breaks; 5.0, 13 builds, 54; 4.0: 0 from February 2026 on, 24 to 26
 before (unchanged); 3.5, 40; 3.0 to 3.2, 46 (both unchanged); 2.5 and 2.6, 109 to 111; 2.0, 146;
