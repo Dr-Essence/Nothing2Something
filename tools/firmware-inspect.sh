@@ -1,13 +1,12 @@
 #!/bin/bash
 # Run by .github/workflows/firmware-inspect.yml: unpacks one build and prints what is asked of
 # it to the job's log (the development session cannot reach the artifact storage).
-# Now (the landscape fingerprint, Dr.Essence's log of 30 November 22:42): how Nothing's two
-# sensor layers are made. In that log every landscape unlock failed when Nothing had created its
-# layers while the screen was already turned, and the two landscape unlocks on record that worked
-# (8 and 29 November) had them created in portrait. So: what NTUdfpsIlluminationController (the
-# dot that lights the sensor) and NTUdfpsDimLayerController (the dim around it) read when they
-# create and draw their layers (their display size, the sensor's place), where those values come
-# from, and who calls createSurface and showSurface, and when.
+# Now (the landscape fingerprint, Dr.Essence's log of 30 November 22:38): the sensor overlay,
+# laid out while the phone was going to sleep in landscape, stayed at its portrait spot for the
+# whole session after the wake, so its scanning animation showed far from the sensor. This
+# round prints how the overlay decides to turn (UdfpsControllerOverlay.shouldRotate and
+# updateDimensions), and what lays it out again later (UdfpsController.updateOverlayParams,
+# redrawOverlay, and AuthController's display listener that hands it new parameters).
 set -e
 T=$1
 bash tools/firmware-collect.sh "$T" fw
@@ -54,24 +53,22 @@ def show(m, limit):
 def body(m):
     return " ".join(m[3])
 
-BIO = "com.nothing.systemui.biometrics."
-LAYERS = (BIO + "NTUdfpsIlluminationController", BIO + "NTUdfpsDimLayerController")
-LAYER_REFS = ("Lcom/nothing/systemui/biometrics/NTUdfpsIlluminationController;",
-              "Lcom/nothing/systemui/biometrics/NTUdfpsDimLayerController;")
+OVERLAY = "com.android.systemui.biometrics.UdfpsControllerOverlay"
+CONTROLLER = "com.android.systemui.biometrics.UdfpsController"
+AUTH = "com.android.systemui.biometrics.AuthController"
 
 # One pass over the whole dump (it is too big to hold in memory): each method goes to the
 # sections that want it.
 SECTIONS = {
-    # 1. Every method of the two layer controllers, in full.
-    "layers": lambda m, b: m[0] in LAYERS or any(m[0].startswith(c + "$") for c in LAYERS),
-    # 2. Other biometrics classes about the dot, the dim or HBM (names and first lines).
-    "related": lambda m, b: m[0].startswith(BIO) and m[0] not in LAYERS
-        and not any(m[0].startswith(c + "$") for c in LAYERS)
-        and re.search(r"Illumination|DimLayer|Hbm|HBM|Dot", m[0]) is not None,
-    # 3. Who creates, shows, hides or updates the two layers, outside their own classes.
-    "callers": lambda m, b: m[0] not in LAYERS
-        and not any(m[0].startswith(c + "$") for c in LAYERS)
-        and any(r + "." in b for r in LAYER_REFS),  # dexdump writes Lcls;.method:
+    # 1. How the overlay decides to turn, and where it lays itself out.
+    "overlay": lambda m, b: (m[0] == OVERLAY or m[0].startswith(OVERLAY + "$"))
+        and re.search(r"shouldRotate|updateDimensions|updateOverlayParams|show|hide|computeLayoutParams", m[1]) is not None,
+    # 2. What lays the overlay out again: new parameters, a redraw, the going-to-sleep callbacks.
+    "controller": lambda m, b: (m[0] == CONTROLLER or m[0].startswith(CONTROLLER + "$"))
+        and re.search(r"updateOverlayParams|redrawOverlay|GoingToSleep|WakingUp|onScreenTurnedOn|showUdfpsOverlay|hideUdfpsOverlay", m[1]) is not None,
+    # 3. Who hands the controller new parameters (the display listener, the sensor's place).
+    "auth": lambda m, b: (m[0] == AUTH or m[0].startswith(AUTH + "$"))
+        and ("updateOverlayParams" in b or re.search(r"updateUdfpsLocation|onDisplayChanged|updateSensorLocations", m[1]) is not None),
 }
 GOT = {k: [] for k in SECTIONS}
 for m in methods("systemui.txt"):
@@ -80,34 +77,13 @@ for m in methods("systemui.txt"):
         if want(m, b):
             GOT[k].append(m)
 
-print("== 1. The two sensor layer controllers, every method")
-for m in GOT["layers"]:
-    show(m, 260)
-print("== 2. Other biometrics classes about the dot, the dim or HBM")
-for m in GOT["related"][:60]:
-    show(m, 40)
-print("== 3. Calls into the two controllers from elsewhere")
-for m in GOT["callers"][:40]:
-    show(m, 140)
-
-# 4. The controllers' fields, from each class's header in the listing.
-print("== 4. The controllers' fields")
-want = {"L" + c.replace(".", "/") + ";" for c in LAYERS}
-printing = False
-with open("systemui.txt", errors="replace") as f:
-    for line in f:
-        if line.startswith("Class #"):
-            printing = False
-        m = re.match(r"\s*Class descriptor\s*:\s*'(\S+)'", line)
-        if m:
-            printing = m.group(1) in want
-            if printing:
-                print("=" * 20, m.group(1))
-        if printing:
-            if re.match(r"\s*(Direct|Virtual) methods", line):
-                printing = False
-                continue
-            s = line.rstrip()
-            if re.search(r"name\s*:|type\s*:|Instance fields|Static fields|Superclass|Interfaces", s):
-                print("   ", s.strip()[:200])
+print("== 1. UdfpsControllerOverlay: turning and laying out")
+for m in GOT["overlay"]:
+    show(m, 200)
+print("== 2. UdfpsController: what lays the overlay out again")
+for m in GOT["controller"]:
+    show(m, 120)
+print("== 3. AuthController: the display listener and new parameters")
+for m in GOT["auth"][:20]:
+    show(m, 120)
 PY
