@@ -345,6 +345,17 @@ every build* below; *Verified* means checked on the phone).
 - **New in 0.70.70, not yet tested on the phone: the OLED saver's settings apply at once**
   (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System UI is still
   needed. Needs: test G20.
+- **Reported (2026-12-01, CMF Phone 1, 0.70.73): the home screen showed only the live wallpaper
+  for about ten seconds after a turn.** Dr.Essence came home from an app with the swipe gesture
+  (19:20:45.7 in the LSPosed log of 19:22) and turned the phone 1.7 s later: no icons, widgets or
+  dock; touches showed half of the eyes widget and one folder for a moment; it ended when the
+  app drawer came up. In the log the turn went as usual: drawing held 0.35 s for the rebind, the
+  launcher drew at 19:20:48.087, the two widgets drawn on surfaces of their own were made again
+  at 19:20:48.9. Then five swipes (19:20:50.8 to 56.8) each started and cancelled a launcher
+  gesture with "Transaction not synced due to no frame drawn", and a long-press menu opened at
+  19:20:51.96; no error from the module or the launcher. Cause not found. Needs: the same steps
+  with a screen recording running, and if it shows again, a debug report started at once
+  without touching the screen (its view dump shows whether the home screen's views are there).
 - **Reported (DebuG26 and 2026-11-29, CMF Phone 1): home screen pages out of view empty for
   a long time after a turn or a reboot.** Found: Nothing Launcher fills the pages out of view
   on its model thread after each bind, and a new bind cancels that work. On 29 November that
