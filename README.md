@@ -390,9 +390,24 @@ every build* below; *Verified* means checked on the phone).
   every touch "not recognised", only face unlocks succeeded). Cause read from that phone's
   SurfaceFlinger: the module's rename of Nothing's dim layer took away the name Qualcomm's
   composer is told the layer by. 0.70.62 leaves the landscape fingerprint out on phones that
-  are not MediaTek. Needs: the tester's portrait fingerprint with Lock screen rotation (test)
-  on (test F11). Whether Nothing's own layers let the fingerprint work turned on Snapdragon is
-  not known yet: the same test, turned, answers it.
+  are not MediaTek. Turned (the tester's recording of 1 December, 0.70.72): the always-on
+  display, the lock screen, the ring over the sensor and the pattern screen turn correctly, but
+  no touch on the sensor unlocked; portrait was not reported. Needs: portrait and turned in one
+  session on 0.70.73, Vector's logs saved right after the failing touches, and a screen
+  recording (tests F11, F18).
+- **Reported (2026-12-01, Phone (2), 0.70.72): Glass drawer background showed no glass.** In
+  the tester's recordings, with the look *Nothing OS 5 frosted* the drawer was black around
+  Nothing's category tiles (Drawer background Transparent, and again at 40 %). With *Live blur*
+  the wallpaper around the tiles stayed sharp: the phone was in battery saver, when Android has
+  no window blur and the module keeps the tint alone (as the look's description says); in a
+  second recording the drawer stayed black, the launcher not restarted after the switch. Closed
+  folder tiles stay solid by design, custom folders or not. In the module's code, black with the
+  frosted look can only be Nothing's opaque scrim colour drawn without the glass (the scrim's
+  drawer check answering no) or a black frosted picture; in Nothing's 4.1 launcher (firmware run
+  20) the scrim has the launcher's own context and the open drawer is ALL_APPS, and the same
+  black was Dr.Essence's report on 0.70.53 (0.70.54's fix not confirmed since). Needs: the
+  module's `drawer frosted glass` and `drawer glass` lines from a log taken with battery saver
+  off, and Hook health (tests E5, E6, E7).
 - **Fix in 0.70.62, not yet confirmed: on Vector, apps' hooks installed twice** (the same
   report: Recents showed a second, squeezed memory text "RA M"; Hook health listed 8 System UI
   features as not installed although they were in). Needs: a Vector user's Recents and Hook
@@ -2601,8 +2616,10 @@ names it.
 there):** the fingerprint on the turned lock screen is built for MediaTek phones (the CMF Phone
 1). On Snapdragon phones it is left out (Hook health lists it), because there Nothing's
 SurfaceFlinger tells Qualcomm's composer which layer is the fingerprint's by the layer's name,
-the name the module changed. On **Vector**, which can report an app as ready more than once,
-each app's hooks are installed once.
+the name the module changed. On the Phone (2), turned, the fingerprint did not unlock (a
+tester's recording, 1 December, 0.70.72; the lock screen itself turned correctly); portrait not
+reported yet. On **Vector**, which can report an app as ready more than once, each app's hooks
+are installed once.
 
 **Full screen on other frameworks (0.70.67):** on LSPosed 2 and Vector the module asks
 LSPosed to add each picked app to its scope (LSPosed's own notification), takes an app taken
