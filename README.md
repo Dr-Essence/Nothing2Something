@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.72, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.73, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.72** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.73** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -157,6 +157,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.73 | The fingerprint animation stays on the sensor when the phone is locked and woken sideways | Not tested yet |
 | 0.70.72 | The pill beside the clock on the dual status bar; quick settings editable in landscape | Log of 11:30 (30 November): the editor opened in landscape, its sheet 352 px of the 888 px quick settings column; no error from the pill (its look not yet reported) |
 | 0.70.71 | The tile editor's list stays under its label; Green quick settings and Amber dashboard tiles apply at once | Log of 11:30 (30 November): each of 5 colour changes applied to all 19 tiles at once; the screen-on wake check was never refused (see Pending) |
 | 0.70.70 | Always keeps apps left out of Camera area below the camera; no turn to an old rotation after unlocking; the OLED saver's settings apply at once | Log of 20:26: the bar's icons kept faded each time Helium came to the front (10 times); every unlock check logged, rotation 0 told; two screen-on checks found no readings (EnforceDoze, see Pending). The look and G20 not yet reported |
@@ -284,6 +285,12 @@ every build* below; *Verified* means checked on the phone).
 | 0.52.0 | One focus ring in each item's own shape | Fixed |
 
 **Pending**
+- **Fix in 0.70.73, not yet confirmed (reported 2026-11-30, CMF Phone 1): the fingerprint
+  animation showed away from the sensor** when the phone was locked and woken while held
+  sideways, with Lock screen rotation (test) on (LSPosed log of 22:38: in the lower left of the
+  screen, the sensor on the right). Nothing laid its sensor overlay out upright while the phone
+  went to sleep, and the module had kept that part of Nothing's rule; the overlay now turns
+  while going to sleep too. Needs: test F18.
 - **Fix in 0.70.71, not yet confirmed (reported 2026-11-29, CMF Phone 1): with Green quick
   settings or Amber dashboard tiles on, the tile editor's list scrolled over its label** (screen
   recording of 20:57). The module's glow had opened the clipping of the container that keeps
@@ -433,6 +440,41 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.73, the fingerprint animation stays on the sensor when the phone is locked and woken
+  sideways.** From Dr.Essence's report (the fingerprint animation once showed in the wrong
+  place) and his LSPosed log of 30 November (CMF Phone 1, 0.70.72, Lock screen rotation (test)
+  on). *The bug (test F18):* the phone was locked while held sideways (rotation 1, sensor on the
+  right). While it went to sleep, Nothing laid out its sensor overlay (UdfpsControllerOverlay,
+  which draws the scanning animation) at the upright spot (`fingerprint: overlay window at
+  340,1909`; the turned spot is 1909,340), and as the screen stayed turned until 22:39:11 it
+  stayed there: Android's window log shows it at [340,680][740,1080] of the 2400×1080 screen,
+  the lower left, while the sensor and the lock icon were on the right (2109,540). All five
+  touches of that session (22:38:30 with the screen off, four after the wake) showed the
+  animation there, and the touches reached the lock screen instead of the overlay. It was the
+  only such session in the log; at 22:42 the overlay was on the sensor. *Cause*, read in the
+  phone's System UI (tools/firmware-inspect.sh, 1 December): Nothing's shouldRotate keeps the
+  overlay upright while the lock screen shows, unless an app covers it and the phone is not
+  going to sleep. The module lifts that rule while the lock screen turns, but kept its
+  going-to-sleep part, and Nothing lays the overlay out again only when the screen turns
+  (UdfpsController.updateOverlayParams, with new parameters), never on a wake. Mistake
+  recorded, since the first landscape fingerprint build (30 October): the going-to-sleep part
+  was kept from AOSP without a reason of its own; and in the first reading of this log the
+  overlay's place was set aside as not the cause of the failed matches, though it is the
+  animation Dr.Essence saw. Now the overlay turns with the screen while going to sleep too;
+  should the screen turn after that, Nothing's own relayout follows it (as at 22:04 in the same
+  log). In portrait nothing changes: Nothing asks shouldRotate only at rotations 1 and 3
+  (systemui/LockScreenTurn.java). This does not explain the landscape "not recognised"
+  failures (at 22:42 the overlay was on the sensor and those touches failed too); that stays
+  open (test F11). *Also:* the screen-on rotation check no longer puts a refused accelerometer
+  down to another app turning the sensors off: Android refuses only while its sensor service is
+  in restricted mode, and EnforceDoze's sensors-off was accepted and silent in every log; the
+  line is now `Android refused the accelerometer (sensors restricted)`
+  (system/WakeOrientation.kt).
+  **Checked:** builds with the real Xposed API (assembleRelease, lint included); the hook read
+  back from the APK (dexdump); the phone's own code for each step (shouldRotate,
+  updateDimensions, updateOverlayParams, the wake and sleep callbacks: firmware runs 18 and 19).
+  **Not checked:** on the phone. **To test:** F18, then F11. **Way back:** 0.70.72, CI run 509;
+  Backup → Export first.
 - **0.70.72, the pill beside the clock on the dual status bar; quick settings editable in
   landscape.** From Dr.Essence's recording of 20:57 (29 November, CMF Phone 1) and choices: the
   mock-up's Option 1 for the pill, and editing in landscape as a fix for a gap in Nothing's own
@@ -3274,9 +3316,11 @@ add again.
   finger) turns the sensor's spot with the screen (`RotationUtils.rotateBounds`) everywhere
   except on the lock screen (`shouldRotate()`), which AOSP assumes never turns, so in landscape
   it stayed at the portrait spot, off the screen. That one exception is lifted while the lock
-  screen turns (not while going to sleep). The lock icon over the sensor
-  (`DefaultDeviceEntrySection`) is placed from the sensor's unturned spot; it is given the spot
-  turned the same way, in the lock screen's own coordinates (logged as
+  screen turns, going to sleep included: Nothing lays the overlay out again only when the
+  screen turns, never on a wake, so an overlay laid out upright as the phone went to sleep
+  sideways kept its scanning animation away from the sensor after the wake (0.70.73). The lock
+  icon over the sensor (`DefaultDeviceEntrySection`) is placed from the sensor's unturned spot;
+  it is given the spot turned the same way, in the lock screen's own coordinates (logged as
   `lock screen fingerprint: icon at …`). The overlay turns its `sensorBounds` Rect in place on
   every layout (twice when it shows), and after `updateOverlayParams` that Rect is the overlay
   parameters' own, so the spot was turned again and again and the scanning animation landed

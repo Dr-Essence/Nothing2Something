@@ -233,17 +233,18 @@ internal object WakeOrientation {
                     reader.postDelayed(timeout, TIMEOUT_MS)
                 } else {
                     // Refused: no reading will come, so it is said at once rather than after
-                    // the timeout. While an app has restricted the sensors (`dumpsys
-                    // sensorservice restrict <its package>`, as EnforceDoze's "Disable motion
-                    // sensors" does while it forces Doze), SensorService::enable refuses every
-                    // other app, the system included (INVALID_OPERATION, read in AOSP's
-                    // SensorService.cpp), and registerListener returns false. Mistake recorded
-                    // (0.70.70, log of 20:26): the check waited the full second and logged
-                    // "0 readings", which did not say why.
+                    // the timeout. Android refuses only while its sensor service is in
+                    // restricted mode (`dumpsys sensorservice restrict <package>`): then
+                    // SensorService::enable refuses every app but that one, the system included
+                    // (INVALID_OPERATION, read in AOSP's SensorService.cpp), and registerListener
+                    // returns false. Sensors switched off another way are not refused: with
+                    // EnforceDoze turning the sensors off while the screen is off, Android took
+                    // the request and sent nothing until the unlock, which the timeout logs as
+                    // "0 readings" (Dr.Essence's logs of 30 November, never a refusal; 0.70.71
+                    // had put that down to a refusal, wrongly).
                     done = true
                     finish(listener, judge, sensor, null, reportsAtStart, store, why,
-                        "Android refused the accelerometer (another app has turned the " +
-                            "sensors off)")
+                        "Android refused the accelerometer (sensors restricted)")
                 }
             }
         }

@@ -38,9 +38,9 @@ import de.robv.android.xposed.XposedHelpers;
  * finger) turns the sensor's spot with the screen ({@code RotationUtils.rotateBounds}) except
  * on the lock screen ({@code shouldRotate()}), which AOSP assumes never turns; so in landscape
  * it sat at the portrait spot, off the screen. That one exception is lifted while the lock
- * screen turns (not while going to sleep, as before). The lock icon over the sensor
- * (DefaultDeviceEntrySection) is placed from the sensor's unturned spot; it is given the spot
- * turned the same way, in the lock screen's own coordinates.
+ * screen turns, going to sleep included (0.70.73, see turnFingerprint). The lock icon over
+ * the sensor (DefaultDeviceEntrySection) is placed from the sensor's unturned spot; it is
+ * given the spot turned the same way, in the lock screen's own coordinates.
  *
  * <p>The overlay turns its {@code sensorBounds} in place on every layout (twice when it shows),
  * and after {@code updateOverlayParams} that Rect is the overlay parameters' own, so the
@@ -341,20 +341,22 @@ final class LockScreenTurn {
         if (overlay == null) {
             throw new IllegalStateException("no " + CLS_UDFPS_OVERLAY);
         }
+        // Nothing's shouldRotate (read in the phone's System UI, 1 December) keeps the overlay
+        // upright while the lock screen shows, unless an app covers it and the phone is not
+        // going to sleep: AOSP's lock screen never turns. While the lock screen turns, the
+        // overlay turns with the screen at all times, going to sleep included. Nothing lays the
+        // overlay out again only when the screen turns (UdfpsController.updateOverlayParams,
+        // with new parameters), never when the phone wakes; so an overlay laid out upright
+        // while the phone went to sleep sideways stayed upright for the whole session after the
+        // wake, its scanning animation far from the sensor (0.70.72, Dr.Essence's log of 30
+        // November, 22:38). Turned, it is right for the screen as it is; should the screen turn
+        // after that, Nothing lays it out again for the new rotation. (updateDimensions asks
+        // shouldRotate only at rotations 1 and 3, so in portrait this changes nothing.)
         int rotate = XposedBridge.hookAllMethods(overlay, "shouldRotate", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
-                    if (Boolean.TRUE.equals(param.getResult()) || !store.get().lockRotation) {
-                        return;
-                    }
-                    try {
-                        Object monitor = XposedHelpers.getObjectField(param.thisObject,
-                                "keyguardUpdateMonitor");
-                        if (!(Boolean) XposedHelpers.callMethod(monitor, "isGoingToSleep")) {
-                            param.setResult(true);
-                        }
-                    } catch (Throwable t) {
-                        Hooks.log("lock screen fingerprint: " + t);
+                    if (store.get().lockRotation) {
+                        param.setResult(true);
                     }
                 }
             }).size();
