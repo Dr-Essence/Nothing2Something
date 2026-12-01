@@ -88,9 +88,9 @@ Each section below opens when tapped.
 >   help test* under Testing).
 
 <details>
-<summary><b>Current state</b> · version 0.70.73, what is pending, what still needs testing</summary>
+<summary><b>Current state</b> · version 0.70.74, what is pending, what still needs testing</summary>
 
-**Current build: 0.70.73** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
+**Current build: 0.70.74** (CMF Phone 1, Nothing OS 4.1, Android 16). *New* marks what came
 in the last builds.
 
 *App drawer*
@@ -157,6 +157,7 @@ every build* below; *Verified* means checked on the phone).
 
 | Build | What changed | On a phone |
 |---|---|---|
+| 0.70.74 | A folder open while the home screen turns closes at once, and the turned home screen shows | Not tested yet |
 | 0.70.73 | The fingerprint animation stays on the sensor when the phone is locked and woken sideways | Verified (F18), log of 19:22 (1 December, EnforceDoze off): locked sideways three times, both sides, the overlay laid out turned as the phone went to sleep, each unlock at the first touch; log of 19:06: portrait and turned after an upright lock, no module errors |
 | 0.70.72 | The pill beside the clock on the dual status bar; quick settings editable in landscape | Log of 11:30 (30 November): the editor opened in landscape, its sheet 352 px of the 888 px quick settings column; no error from the pill (its look not yet reported) |
 | 0.70.71 | The tile editor's list stays under its label; Green quick settings and Amber dashboard tiles apply at once | Log of 11:30 (30 November): each of 5 colour changes applied to all 19 tiles at once; the screen-on wake check was never refused (see Pending) |
@@ -345,17 +346,18 @@ every build* below; *Verified* means checked on the phone).
 - **New in 0.70.70, not yet tested on the phone: the OLED saver's settings apply at once**
   (asked by Dr.Essence, 2026-11-29); with the old Xposed API a restart of System UI is still
   needed. Needs: test G20.
-- **Reported (2026-12-01, CMF Phone 1, 0.70.73): the home screen showed only the live wallpaper
-  for about ten seconds after a turn.** Dr.Essence came home from an app with the swipe gesture
-  (19:20:45.7 in the LSPosed log of 19:22) and turned the phone 1.7 s later: no icons, widgets or
-  dock; touches showed half of the eyes widget and one folder for a moment; it ended when the
-  app drawer came up. In the log the turn went as usual: drawing held 0.35 s for the rebind, the
-  launcher drew at 19:20:48.087, the two widgets drawn on surfaces of their own were made again
-  at 19:20:48.9. Then five swipes (19:20:50.8 to 56.8) each started and cancelled a launcher
-  gesture with "Transaction not synced due to no frame drawn", and a long-press menu opened at
-  19:20:51.96; no error from the module or the launcher. Cause not found. Needs: the same steps
-  with a screen recording running, and if it shows again, a debug report started at once
-  without touching the screen (its view dump shows whether the home screen's views are there).
+- **Fix in 0.70.74, not yet confirmed: the home screen showed only the live wallpaper after a
+  turn with a folder open** (reported 2026-12-01, CMF Phone 1, 0.70.73; recaptured in DebuG27,
+  22:31, with a recording). With the Web folder open, the turn left no icons, widgets, dock or
+  page dots for 14 s, until a swipe up. Cause, in Nothing Launcher: the turn's state save closes
+  the folder with its animation, which carries the launcher back to Normal and applies Normal's
+  look only when it ends; the turn's rebind closed the folder at once and cancelled that
+  animation half way, and the launcher, counting itself in Normal already, applied nothing (see
+  0.70.74's notes). Now the folder closes at once during the turn, as Nothing closes it when the
+  launcher is not on screen. Not covered: a folder already closing when the turn comes (closed
+  less than about half a second before it). The first report (19:20, LSPosed log of 19:22, no
+  recording) had the same signs; whether a folder was open then is not in its log. Needs: test
+  F19.
 - **Reported (DebuG26 and 2026-11-29, CMF Phone 1): home screen pages out of view empty for
   a long time after a turn or a reboot.** Found: Nothing Launcher fills the pages out of view
   on its model thread after each bind, and a new bind cancels that work. On 29 November that
@@ -461,6 +463,38 @@ every build* below; *Verified* means checked on the phone).
 <details>
 <summary><b>Full notes of every build</b> · newest first</summary>
 
+- **0.70.74, a folder open while the home screen turns closes at once, and the turned home
+  screen shows.** From Dr.Essence's reports of 1 December (CMF Phone 1, 0.70.73, Home screen
+  rotation on): after a turn the home screen showed only the live wallpaper (19:20, LSPosed log
+  of 19:22), recaptured with a recording and a debug report (DebuG27, 22:31). *The bug (test
+  F19):* in DebuG27 the Web folder was open when the phone turned. From the turn until 22:31:31.4
+  the screen showed the wallpaper and the status bar alone: no icons, widgets, dock or page dots;
+  the two AI widgets, drawn on surfaces of their own, showed as the pages were swiped. A swipe up
+  (Nothing's Hint state, 22:31:31.4) brought everything back. *Cause*, read in the phone's
+  launcher (tools/firmware-inspect.sh, rounds 21 to 23): Nothing Launcher handles a turn itself
+  (Launcher.onHandleConfigurationChanged). Its state save there closes the open folder with its
+  animation while the launcher is on screen (onSaveInstanceState, `force change Folder to NORMAL
+  state`, 22:31:17.403). That animation also carries the launcher from its Folder state (pages,
+  dock and page dots hidden) back to Normal, whose look is applied only when it ends
+  (Folder.animateClosed, StateManager.createAnimationToNewWorkspace); from its start the
+  launcher counts itself in Normal (17.406). The turn's rebind then closes floating views at once
+  while the launcher is not settled in Normal (ModelCallbacks.startBinding), folders still
+  closing included, and so cancelled the animation half way (Folder.cancelAnimController; the
+  folder left the screen at 17.619). The folder's instant close asked for Normal, in which the
+  launcher counted itself already (StateManager.goToState returns at once), and Nothing skipped
+  its own reapply while the transition ran (LauncherRootView.handleSystemWindowInsets, 17.471):
+  nothing applied Normal's look until the next state change. Now, during a turn, the save
+  closes without animation, as Nothing closes when the launcher is not on screen: Nothing's
+  instant close moves the launcher from Folder to Normal itself, and the rebind finds nothing
+  left to close (launcher/TurnFolderClose.kt). The animation was never seen: drawing is held for
+  the turn. Not covered: a folder already closing when the turn comes (closed less than about
+  half a second before the launcher turns), which Nothing's instant close cancels the same way.
+  The first report (19:20) had the same signs; whether a folder was open then is not in its log.
+  **Checked:** builds with the real Xposed API (assembleRelease, lint included); the hooks read
+  back from the APK (dexdump); the phone's own code for each step (the save, the folder's
+  animated and instant close, the rebind's close, the state manager: firmware runs 21 to 23).
+  **Not checked:** on the phone. **To test:** F19, then F14. **Way back:** 0.70.73, CI run 519;
+  Backup → Export first.
 - **0.70.73, the fingerprint animation stays on the sensor when the phone is locked and woken
   sideways.** From Dr.Essence's report (the fingerprint animation once showed in the wrong
   place) and his LSPosed log of 30 November (CMF Phone 1, 0.70.72, Lock screen rotation (test)
