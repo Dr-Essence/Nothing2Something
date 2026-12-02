@@ -150,7 +150,7 @@ For now only C2, C3 and C8 (crashes and battery). The rest waits for the dot mat
 | E2 | Glass closed folders | DK, OFF | Folder icons on home and dock are glass; pressed state still visible |
 | E3 | Glass search bar | OFF | The dock's search bar is glass |
 | E4 | Glass widgets | RL, OFF | Nothing's widgets are glass and still respond to touch |
-| E5 | Glass drawer background, look: Nothing OS 5 frosted | P / L, DK, RL, OFF | Frosted wallpaper behind the drawer, never solid black; bar icons readable (1 December, Phone (2), 0.70.72: black around the tiles) |
+| E5 | Glass drawer background, look: Nothing OS 5 frosted | P / L, DK, RL, OFF | Frosted wallpaper behind the drawer, never solid black; bar icons readable (1 December, Phone (2), 0.70.72: black around the tiles; 2 December, CMF Phone 1, 0.70.74: black after switching from Live blur) |
 | E6 | Glass drawer look: Live blur, battery saver off | SV, RL | The blur follows the drawer opening; after a restart it still works. In battery saver Android has no window blur: the tint alone is expected |
 | E7 | Glass open drawer folders | OFF | An opened drawer folder shows the glass behind it |
 | E8 | Glass settings screens (Module page) | DK, OFF | This app's screens are frosted at once, no force stop needed |

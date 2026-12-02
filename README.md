@@ -402,19 +402,27 @@ every build* below; *Verified* means checked on the phone).
   no touch on the sensor unlocked; portrait was not reported. Needs: portrait and turned in one
   session on 0.70.73, Vector's logs saved right after the failing touches, and a screen
   recording (tests F11, F18).
-- **Reported (2026-12-01, Phone (2), 0.70.72): Glass drawer background showed no glass.** In
-  the tester's recordings, with the look *Nothing OS 5 frosted* the drawer was black around
-  Nothing's category tiles (Drawer background Transparent, and again at 40 %). With *Live blur*
-  the wallpaper around the tiles stayed sharp: the phone was in battery saver, when Android has
-  no window blur and the module keeps the tint alone (as the look's description says); in a
-  second recording the drawer stayed black, the launcher not restarted after the switch. Closed
-  folder tiles stay solid by design, custom folders or not. In the module's code, black with the
-  frosted look can only be Nothing's opaque scrim colour drawn without the glass (the scrim's
-  drawer check answering no) or a black frosted picture; in Nothing's 4.1 launcher (firmware run
-  20) the scrim has the launcher's own context and the open drawer is ALL_APPS, and the same
-  black was Dr.Essence's report on 0.70.53 (0.70.54's fix not confirmed since). Needs: the
-  module's `drawer frosted glass` and `drawer glass` lines from a log taken with battery saver
-  off, and Hook health (tests E5, E6, E7).
+- **Reported (2026-12-01, Phone (2), 0.70.72; 2026-12-02, CMF Phone 1, 0.70.74): with the
+  look Nothing OS 5 frosted, Glass drawer background is black.** In the tester's recordings the
+  drawer was black around Nothing's category tiles (Drawer background Transparent, and again at
+  40 %). With *Live blur* the wallpaper around the tiles stayed sharp: the phone was in battery
+  saver, when Android has no window blur and the module keeps the tint alone (as the look's
+  description says); in a second recording the drawer stayed black, the launcher not restarted
+  after the switch. Closed folder tiles stay solid by design, custom folders or not. On the CMF
+  Phone 1 (Dr.Essence, a live wallpaper) Live blur shows the blur, and the drawer turns black
+  once the look is switched to Nothing OS 5 frosted; that phone's glass folders and widgets show
+  the frosted picture of the live wallpaper (DebuG27's screenshots), so the picture is made. In
+  the module's code, black with the frosted look can only be Nothing's opaque scrim colour drawn
+  without the glass (the scrim's drawer check answering no) or a black frosted picture; in
+  Nothing's 4.1 launcher (firmware run 20) the scrim has the launcher's own context and the open
+  drawer is ALL_APPS. Ruled out (firmware run 24): the frosted look's opaque scrim colour makes
+  Nothing's ScrimView report itself fully opaque, but its only listener is the depth controller,
+  whose step only sets the wallpaper's zoom, and nothing in the launcher makes its window opaque
+  (no Transaction.setOpaque). The same black was Dr.Essence's report on 0.70.53 (0.70.54's fix
+  not confirmed since). Needs: a debug report with the frosted look, the drawer opened within the
+  report's first 8 seconds and held open about 10 seconds (the module's `drawer frosted glass`
+  lines, the layer trace, the recording), then whether the drawer is still black after Restart
+  Nothing Launcher (tests E5, E6, E7).
 - **Fix in 0.70.62, not yet confirmed: on Vector, apps' hooks installed twice** (the same
   report: Recents showed a second, squeezed memory text "RA M"; Hook health listed 8 System UI
   features as not installed although they were in). Needs: a Vector user's Recents and Hook
