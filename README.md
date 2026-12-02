@@ -418,11 +418,19 @@ every build* below; *Verified* means checked on the phone).
   drawer is ALL_APPS. Ruled out (firmware run 24): the frosted look's opaque scrim colour makes
   Nothing's ScrimView report itself fully opaque, but its only listener is the depth controller,
   whose step only sets the wallpaper's zoom, and nothing in the launcher makes its window opaque
-  (no Transaction.setOpaque). The same black was Dr.Essence's report on 0.70.53 (0.70.54's fix
-  not confirmed since). Needs: a debug report with the frosted look, the drawer opened within the
-  report's first 8 seconds and held open about 10 seconds (the module's `drawer frosted glass`
-  lines, the layer trace, the recording), then whether the drawer is still black after Restart
-  Nothing Launcher (tests E5, E6, E7).
+  (no Transaction.setOpaque). Dr.Essence's LSPosed log (boot of 1 December 19:04 to 2 December
+  12:04) has one line of the look: `drawer frosted glass: scrim opaque but the drawer state is not
+  ALL_APPS` (1 December 23:28:55), and none of the glass drawn. Read in the launcher (firmware run
+  25): the ScrimView is inflated with the launcher itself as its context (inflateRootView,
+  LayoutInflater.from(this)), and ALL_APPS is the launcher's only AllAppsState, so in the drawer
+  the check should answer yes; but BackgroundAppState (an app in front) takes ALL_APPS's scrim
+  colour under a private-space condition (PrivateSpaceController), and with the frosted look that
+  colour is opaque, drawn plain outside the drawer. Which screen wrote the line is not known yet.
+  The same black was Dr.Essence's report on 0.70.53 (0.70.54's fix not confirmed since). Needs: a
+  debug report taken right after Restart Nothing Launcher (the module writes each state of the look
+  once per launcher start), with the frosted look: the drawer opened and held open, then an app
+  opened from the drawer and closed with a swipe home (the recording shows which one is black, the
+  log's lines their times; tests E5, E6, E7).
 - **Fix in 0.70.62, not yet confirmed: on Vector, apps' hooks installed twice** (the same
   report: Recents showed a second, squeezed memory text "RA M"; Hook health listed 8 System UI
   features as not installed although they were in). Needs: a Vector user's Recents and Hook
