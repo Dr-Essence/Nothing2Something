@@ -432,8 +432,8 @@ every build* below; *Verified* means checked on the phone).
   opened from the drawer and closed with a swipe home (the recording shows which one is black, the
   log's lines their times; tests E5, E6, E7).
 - **Reported (2026-12-03, Phone (2), 0.70.72): with Glass folders on, the glass of a folder
-  opening or closing is cut off.** In the tester's recording (15 frames a second, a light still
-  wallpaper, a folder in the second row from the bottom) the open folder itself looks right, but
+  opening or closing is cut off.** In the tester's recording (15 frames a second, a light wallpaper,
+  a folder in the second row from the bottom) the open folder itself looks right, but
   in every frame of the opening and of the closing the glass stops flat at the open folder's
   bottom edge, while Nothing's shape is still on its way to or from the folder icon below that
   edge and the folder's icons are drawn below it. Cause, read in the module and in Nothing's
