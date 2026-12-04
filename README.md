@@ -431,6 +431,17 @@ every build* below; *Verified* means checked on the phone).
   once per launcher start), with the frosted look: the drawer opened and held open, then an app
   opened from the drawer and closed with a swipe home (the recording shows which one is black, the
   log's lines their times; tests E5, E6, E7).
+- **Reported (2026-12-03, Phone (2), 0.70.72): with Glass folders on, the glass of a folder
+  opening or closing is cut off.** In the tester's recording (15 frames a second, a light still
+  wallpaper, a folder in the second row from the bottom) the open folder itself looks right, but
+  in every frame of the opening and of the closing the glass stops flat at the open folder's
+  bottom edge, while Nothing's shape is still on its way to or from the folder icon below that
+  edge and the folder's icons are drawn below it. Cause, read in the module and in Nothing's
+  launcher (firmware run 26): the module draws the glass into a layer the size of the folder
+  (FolderGlass.kt); Nothing's folder background (Folder.mBackground, com.nothing.launcher.folder.i
+  on the CMF Phone 1) draws one rounded rectangle, its bounds scaled about a pivot and offset,
+  which while the folder opens and closes reaches past the folder toward its icon; the layer
+  cuts that part off. Needs: test E11 once a fix is built.
 - **Fix in 0.70.62, not yet confirmed: on Vector, apps' hooks installed twice** (the same
   report: Recents showed a second, squeezed memory text "RA M"; Hook health listed 8 System UI
   features as not installed although they were in). Needs: a Vector user's Recents and Hook

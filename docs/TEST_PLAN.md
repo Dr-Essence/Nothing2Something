@@ -156,6 +156,7 @@ For now only C2, C3 and C8 (crashes and battery). The rest waits for the dot mat
 | E8 | Glass settings screens (Module page) | DK, OFF | This app's screens are frosted at once, no force stop needed |
 | E9 | Each glass option with a live wallpaper | | Works or falls back cleanly; no black or frozen picture |
 | E10 | Glass widgets (or glass folders) on, Home screen rotation on: turn the phone to landscape and back five times, watching the glass right after each turn; with a still and with a live wallpaper | P / L | Right after a turn the glass shows the wallpaper that is behind it (the first turn each way may show the plain tint for a moment); never another part of the wallpaper (DebuG26 on 0.70.63: grass behind the battery widget where the sky is, for up to 1.8 s; fixed in 0.70.64, confirmed on the phone 2026-11-29) |
+| E11 | Glass open folders on, a light still wallpaper, a screen recording running: open and close a folder whose icon is in the bottom rows or the dock, three times; then step through the recording frame by frame | P, DK | The glass follows Nothing's own shape all the way between the folder icon and the open folder, opening and closing; it never stops flat at the open folder's edge while the folder's icons are drawn beyond it (reported 3 December, Phone (2), 0.70.72: cut at the open folder's bottom edge in every frame) |
 
 ## F. Rotation and landscape
 
