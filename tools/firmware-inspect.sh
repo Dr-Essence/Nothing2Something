@@ -1,14 +1,13 @@
 #!/bin/bash
 # Run by .github/workflows/firmware-inspect.yml: unpacks one build and prints what is asked of
 # it to the job's log (the development session cannot reach the artifact storage).
-# Now (frosted drawer black, round 25): Dr.Essence's LSPosed log of 1 December 23:28:55 has
-# "drawer frosted glass: scrim opaque but the drawer state is not ALL_APPS", while the live
-# blur's check, which reads the same state through the depth controller's mLauncher, works.
-# The frosted check reads the state through the ScrimView's own context. This round prints how
-# the launcher inflates its root view (StatefulActivity.inflateRootView, and any themed
-# inflater), how Nothing's own code finds the activity from a view's context
-# (ActivityContext.lookupContext), the launcher's states (LauncherState.<clinit>), every class
-# built on AllAppsState, and every place that makes a ScrimView in code.
+# Now (glass folders cut while opening, the Phone (2) tester's video of 3 December): the
+# module draws the folder's glass into a layer the size of the folder (FolderGlass.kt), and
+# in the video the glass stops flat at the open folder's bottom edge in every frame of the
+# opening and closing, while Nothing's shape heads for the folder icon below it. This round
+# prints how Nothing's folder background sizes its shape: the type of Folder.mBackground,
+# every method of that class, and every method elsewhere that calls into it (the open and
+# close animations).
 set -e
 T=$1
 bash tools/firmware-collect.sh "$T" fw
@@ -56,51 +55,55 @@ def show(m, limit):
 def body(m):
     return " ".join(m[3])
 
-SCRIM = "com.android.launcher3.views.ScrimView"
-STATES = "com.android.launcher3.LauncherState"
-ALLAPPS = "com.android.launcher3.uioverrides.states.AllAppsState"
+FOLDER = "com.android.launcher3.folder.Folder"
 
-SECTIONS = {
-    # 1. How the root view (and with it the ScrimView) is inflated, and with which context.
-    "inflate": lambda m, b: m[1] == "inflateRootView" or (m[0] == "com.android.launcher3.views.ActivityContext"
-        and m[1] == "lookupContext"),
-    # 2. The launcher's states, and who builds an AllAppsState.
-    "states": lambda m, b: (m[0] == STATES and m[1] == "<clinit>") or ("AllAppsState;.<init>" in b),
-    # 3. Every place that makes a ScrimView in code (its context).
-    "scrims": lambda m, b: "new-instance" in b and "Lcom/android/launcher3/views/ScrimView;" in b
-        and "ScrimView;.<init>" in b,
-}
-GOT = {k: [] for k in SECTIONS}
-for m in methods("launcher.txt"):
-    b = body(m)
-    for k, want in SECTIONS.items():
-        if want(m, b):
-            GOT[k].append(m)
-
-print("== 1. inflateRootView and ActivityContext.lookupContext")
-for m in GOT["inflate"]:
-    show(m, 80)
-print("== 2. LauncherState.<clinit> and who builds an AllAppsState")
-for m in GOT["states"]:
-    show(m, 160)
-print("== 2b. Classes built on AllAppsState or LauncherState")
+# 1. The type of Folder.mBackground (and the folder's other fields, for context).
+fields = {}
 cur = None
+section = None
+fname = None
 with open("launcher.txt", errors="replace") as f:
     for line in f:
         d = re.match(r"\s*Class descriptor\s*:\s*'L([^;]+);'", line)
         if d:
             cur = d.group(1).replace("/", ".")
             continue
-        sup = re.match(r"\s*Superclass\s*:\s*'L([^;]+);'", line)
-        if sup and cur:
-            s_ = sup.group(1).replace("/", ".")
-            if s_ in (ALLAPPS, STATES):
-                print("   ", cur, "extends", s_)
-            cur = None
-print("== 3. Where a ScrimView is made in code")
-for m in GOT["scrims"]:
-    keep = [l for l in m[3] if "ScrimView" in l or "Context" in l]
-    print("=" * 20, m[0] + "." + m[1] + ":" + m[2])
-    for l in keep[:12]:
-        print("   ", l[:200])
+        if cur != FOLDER:
+            continue
+        if "Instance fields" in line:
+            section = "instance"
+            continue
+        if "Direct methods" in line or "Virtual methods" in line:
+            section = None
+            continue
+        if section:
+            n = re.match(r"\s*name\s*:\s*'([^']+)'", line)
+            if n:
+                fname = n.group(1)
+                continue
+            t = re.match(r"\s*type\s*:\s*'([^']+)'", line)
+            if t and fname:
+                fields[fname] = t.group(1)
+                fname = None
+print("== 1. Folder's instance fields")
+for k, v in fields.items():
+    print("   ", k, v)
+bg = fields.get("mBackground", "")
+BG = bg[1:-1].replace("/", ".") if bg.startswith("L") else ""
+print("background class:", BG or "NOT FOUND")
+
+GOT_BG, GOT_USERS = [], []
+for m in methods("launcher.txt"):
+    if not BG:
+        break
+    if m[0] == BG or m[0].startswith(BG + "$"):
+        GOT_BG.append(m)
+    elif ("L" + BG.replace(".", "/") + ";.") in body(m):
+        GOT_USERS.append(m)
+print("== 2. Every method of the background class")
+for m in GOT_BG:
+    show(m, 140)
+print("== 3. Methods elsewhere that call into it")
+for m in GOT_USERS[:40]:
+    show(m, 160)
 PY
